@@ -11,8 +11,11 @@ pub enum Tokens {
     RightBracket,
     /// A `]`
     LeftBracket,
+    /// A string, like `"string!"`
+    Text(String),
 }
 
+/// Turns plain ADL code into tokens
 pub fn tokenize(input: &str) -> Vec<Tokens> {
     let mut chars = input.chars().peekable();
 
@@ -29,19 +32,28 @@ pub fn tokenize(input: &str) -> Vec<Tokens> {
             '[' => tokens.push(Tokens::LeftBracket),
             ']' => tokens.push(Tokens::RightBracket),
 
+            // Names
             'a'..='z' => {
                 let mut word: Vec<char> = Vec::new();
 
                 word.push(char);
-                while let Some(letter) = chars.peek() {
-                    if matches!(letter, 'a'..='z' | '_') {
-                        word.push(chars.next().unwrap());
-                    } else {
-                        break;
-                    };
+                while let Some(letter) = chars.next_if(|letter| matches!(letter, 'a'..='z' | '_')) {
+                    word.push(letter);
                 }
 
                 tokens.push(Tokens::Name(word.into_iter().collect()));
+            }
+
+            // Strings
+            '"' => {
+                let mut word: Vec<char> = Vec::new();
+
+                while let Some(letter) = chars.next_if(|letter| *letter != '"') {
+                    word.push(letter);
+                }
+                chars.next();
+
+                tokens.push(Tokens::Text(word.into_iter().collect()));
             }
 
             _ => todo!("unknown character"),
@@ -54,6 +66,7 @@ pub fn tokenize(input: &str) -> Vec<Tokens> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use Tokens::*;
 
     #[test]
     fn basic_line_becomes_tokens() {
@@ -65,6 +78,18 @@ mod tests {
                 Tokens::Name("box".to_string()),
                 Tokens::LeftBracket,
                 Tokens::RightBracket
+            ]
+        )
+    }
+
+    #[test]
+    fn strings_get_tokenized() {
+        assert_eq!(
+            tokenize("text: \"Hello there\""),
+            vec![
+                Name("text".to_string()),
+                Colon,
+                Text("Hello there".to_string())
             ]
         )
     }

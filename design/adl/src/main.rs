@@ -1,3 +1,3 @@
 fn main() {
-    println!("{:?}", adl::tokenizer::tokenize("hi: box []"));
+    println!("{:?}", adl::tokenizer::tokenize("hi: box [ text: \"5\"]"));
 }

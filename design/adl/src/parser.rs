@@ -112,6 +112,20 @@ pub enum Value {
     },
 }
 
+fn match_kind(word: &str) -> Option<Kind> {
+    match word {
+        "box" => Some(Kind::Box),
+        "button" => Some(Kind::Button),
+        "input" => Some(Kind::Input),
+        "canvas" => Some(Kind::Canvas),
+        "row" => Some(Kind::Row),
+        "column" => Some(Kind::Column),
+        "layers" => Some(Kind::Layers),
+        "list" => Some(Kind::List),
+        _ => None,
+    }
+}
+
 struct Tokens {
     tokens: Peekable<IntoIter<Token>>,
 }
@@ -134,8 +148,9 @@ impl Tokens {
         }
     }
 
-    fn expect_settings(&mut self) -> Vec<Setting> {
+    fn expect_settings(&mut self) -> (Vec<Setting>, Vec<BoxNode>) {
         let mut settings = Vec::new();
+        let mut children = Vec::new();
 
         while matches!(
             self.tokens.peek(),
@@ -144,19 +159,28 @@ impl Tokens {
                 ..
             })
         ) {
-            settings.push(self.expect_setting());
+            let name = self.expect_name();
+            self.expect(TokenKind::Colon);
+
+            if matches!(
+                self.tokens.peek(),
+                Some(Token {
+                    kind: TokenKind::Name(word),
+                    ..
+                }) if match_kind(word).is_some()
+            ) {
+                children.push(self.expect_box(name));
+            } else {
+                settings.push(self.expect_setting(name));
+            }
 
             self.tokens.next_if(|token| token.kind == TokenKind::Comma);
         }
 
-        settings
+        (settings, children)
     }
 
-    fn expect_setting(&mut self) -> Setting {
-        let name = self.expect_name();
-
-        self.expect(TokenKind::Colon);
-
+    fn expect_setting(&mut self, name: String) -> Setting {
         let value = self.expect_value();
 
         Setting { name, value }
@@ -237,16 +261,8 @@ impl Tokens {
     fn expect_header(&mut self) -> Header {
         let word = self.expect_name();
 
-        let kind = match word.as_str() {
-            "box" => Kind::Box,
-            "button" => Kind::Button,
-            "input" => Kind::Input,
-            "canvas" => Kind::Canvas,
-            "row" => Kind::Row,
-            "column" => Kind::Column,
-            "layers" => Kind::Layers,
-            "list" => Kind::List,
-            _ => todo!("missing word"),
+        let Some(kind) = match_kind(&word) else {
+            todo!("{word} isn't a kind of box")
         };
 
         let mut share = None;
@@ -406,6 +422,23 @@ impl Tokens {
             style,
         }
     }
+
+    fn expect_box(&mut self, name: String) -> BoxNode {
+        let header = self.expect_header();
+
+        self.expect(TokenKind::LeftBracket);
+
+        let (settings, children) = self.expect_settings();
+
+        self.expect(TokenKind::RightBracket);
+
+        BoxNode {
+            name,
+            header,
+            settings,
+            children,
+        }
+    }
 }
 
 /// Turns a list of tokens into a box node
@@ -415,23 +448,9 @@ pub fn parse(tokens: Vec<Token>) -> BoxNode {
     };
 
     let name = tokens.expect_name();
-
     tokens.expect(TokenKind::Colon);
 
-    let header = tokens.expect_header();
-
-    tokens.expect(TokenKind::LeftBracket);
-
-    let settings = tokens.expect_settings();
-
-    tokens.expect(TokenKind::RightBracket);
-
-    BoxNode {
-        name: name,
-        header: header,
-        settings: settings,
-        children: vec![],
-    }
+    tokens.expect_box(name)
 }
 
 #[cfg(test)]
@@ -500,5 +519,10 @@ mod tests {
         for input in inputs {
             parse(tokenize(input).tokens);
         }
+    }
+
+    #[test]
+    fn inserts_and_tokens_parse() {
+        parse(tokenize("h: box [text: $colors.m , alt_text: {a}]").tokens);
     }
 }

@@ -88,7 +88,7 @@ Boxes and assets stop at the file. With no folder, a path starts at the first `.
 |---|---|
 | `.home` | `home.adl`, in the folder of the box it's in |
 | `style(.colors.danger)` | `danger`, in `styles/colors.adls` |
-| `style(/cute/colors.danger)` | `danger`, in `styles/cute/colors.adls` |
+| `style(/cute.colors.danger)` | `danger`, in `styles/cute/colors.adls` |
 | `picture: .plane` | `assets/pictures/plane.svg` |
 | `picture: /cute.plane` | `assets/pictures/cute/plane.svg` |
 

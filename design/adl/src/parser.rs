@@ -24,6 +24,38 @@ pub struct Header {
     pub kind: Kind,
     /// The share the box has
     pub share: Option<Value>,
+    /// The scroll dir the box has
+    pub scroll: Option<Value>,
+    /// The max width of the box
+    pub max_width: Option<Value>,
+    /// The aspect ratio of the box
+    pub aspect_ratio: Option<(Value, Value)>,
+    /// The fit contents option of the box
+    pub fit_contents: Option<FitContents>,
+    /// The alignment of the box
+    pub align: Vec<Value>,
+    /// The style of the box
+    pub style: Vec<Value>,
+}
+
+/// The fit_contents options for its value
+#[derive(Debug, PartialEq)]
+pub enum FitContents {
+    /// Fits contents both vertically and horizontally
+    Both,
+    /// Fits contents on only one direction
+    Only(Value),
+}
+
+/// A file path
+#[derive(Debug, PartialEq)]
+pub struct Path {
+    /// The sub folders it is in
+    pub folders: Vec<String>,
+    /// The file it is/in
+    pub file: String,
+    /// the style to find
+    pub style: Option<String>,
 }
 
 /// A single setting
@@ -67,6 +99,8 @@ pub enum Value {
     Color(String),
     /// A name, like `padding: small`
     Name(String),
+    /// A file path, like `/cute.warnings`
+    Path(Path),
 }
 
 struct Tokens {
@@ -120,23 +154,37 @@ impl Tokens {
     }
 
     fn expect_value(&mut self) -> Value {
+        if matches!(
+            self.tokens.peek(),
+            Some(Token {
+                kind: TokenKind::Dot | TokenKind::Slash,
+                ..
+            })
+        ) {
+            return Value::Path(self.expect_path());
+        }
+
         match self.tokens.next() {
             Some(Token {
                 kind: TokenKind::Text(words),
                 ..
             }) => Value::Words(words),
+
             Some(Token {
                 kind: TokenKind::Color(color),
                 ..
             }) => Value::Color(color),
+
             Some(Token {
                 kind: TokenKind::Number(num),
                 ..
             }) => Value::Number(num),
+
             Some(Token {
                 kind: TokenKind::Name(name),
                 ..
             }) => Value::Name(name),
+
             other => todo!("expected a value, got {other:?}"),
         }
     }
@@ -157,6 +205,12 @@ impl Tokens {
         };
 
         let mut share = None;
+        let mut align = Vec::new();
+        let mut aspect_ratio = None;
+        let mut fit_contents = None;
+        let mut max_width = None;
+        let mut scroll = None;
+        let mut style = Vec::new();
 
         while self
             .tokens
@@ -164,16 +218,143 @@ impl Tokens {
             .is_some()
         {
             match self.expect_name().as_str() {
+                // share ( 4 )
                 "share" => {
                     self.expect(TokenKind::LeftParen);
+
                     share = Some(self.expect_value());
+
                     self.expect(TokenKind::RightParen);
                 }
+
+                // align ( left, bottom )
+                "align" => {
+                    self.expect(TokenKind::LeftParen);
+
+                    while self
+                        .tokens
+                        .next_if(|token| token.kind == TokenKind::Comma)
+                        .is_some()
+                    {
+                        align.push(self.expect_value());
+                    }
+
+                    self.expect(TokenKind::RightParen);
+                }
+
+                // aspect_ratio ( 1 : 4 )
+                "aspect_ratio" => {
+                    self.expect(TokenKind::LeftParen);
+
+                    let a = self.expect_value();
+
+                    self.expect(TokenKind::Colon);
+
+                    let b = self.expect_value();
+
+                    aspect_ratio = Some((a, b));
+                }
+
+                // fit_contents ( vertical )
+                "fit_contents" => {
+                    fit_contents = Some(
+                        if self
+                            .tokens
+                            .next_if(|token| token.kind == TokenKind::LeftParen)
+                            .is_some()
+                        {
+                            let value = self.expect_value();
+                            self.expect(TokenKind::RightBrace);
+                            FitContents::Only(value)
+                        } else {
+                            FitContents::Both
+                        },
+                    );
+                }
+
+                // max_width ( 50% )
+                "max_width" => {
+                    self.expect(TokenKind::LeftParen);
+
+                    let value = self.expect_value();
+
+                    self.expect(TokenKind::Percent);
+                    self.expect(TokenKind::RightParen);
+
+                    max_width = Some(value);
+                }
+
+                // scroll ( vertical )
+                "scroll" => {
+                    self.expect(TokenKind::LeftParen);
+
+                    let value = self.expect_value();
+
+                    self.expect(TokenKind::RightParen);
+
+                    scroll = Some(value);
+                }
+
+                // style (pill, .danger)
+                "style" => {
+                    self.expect(TokenKind::LeftParen);
+
+                    while self
+                        .tokens
+                        .next_if(|token| token.kind == TokenKind::Comma)
+                        .is_some()
+                    {
+                        style.push(self.expect_value());
+                    }
+
+                    self.expect(TokenKind::RightParen);
+                }
+
                 _ => todo!("unknown header word"),
             }
         }
 
-        Header { kind, share: share }
+        Header {
+            kind,
+            share: share,
+            align,
+            aspect_ratio,
+            fit_contents,
+            max_width,
+            scroll,
+            style,
+        }
+    }
+
+    fn expect_path(&mut self) -> Path {
+        let mut folders = Vec::new();
+
+        let mut style = None;
+
+        while self
+            .tokens
+            .next_if(|token| token.kind == TokenKind::Slash)
+            .is_some()
+        {
+            folders.push(self.expect_name());
+        }
+
+        self.expect(TokenKind::Dot);
+        let file = self.expect_name();
+
+        if self
+            .tokens
+            .next_if(|token| token.kind == TokenKind::Dot)
+            .is_some()
+        {
+            style = Some(self.expect_name());
+        }
+
+        Path {
+            folders,
+            file,
+            style,
+        }
     }
 }
 
@@ -217,7 +398,13 @@ mod tests {
                 name: "hi".to_string(),
                 header: Header {
                     kind: Kind::Box,
-                    share: None
+                    share: None,
+                    scroll: None,
+                    align: vec![],
+                    aspect_ratio: None,
+                    fit_contents: None,
+                    max_width: None,
+                    style: vec![]
                 },
                 settings: vec![],
                 children: vec![]

@@ -12,6 +12,8 @@ pub enum Tokens {
     DocComment(String),
     /// A number, like `4.2`
     Number(f32),
+    /// A color, like `#ffffff`
+    Color(String),
 
     // Single char tokens
     /// A `:`
@@ -132,6 +134,17 @@ pub fn tokenize(input: &str) -> Vec<Tokens> {
                 tokens.push(Tokens::Number(numbers.parse().unwrap()));
             }
 
+            // Colors
+            '#' => {
+                let mut color = String::new();
+
+                while let Some(char) = chars.next_if(|char| char.is_ascii_hexdigit()) {
+                    color.push(char);
+                }
+
+                tokens.push(Tokens::Color(color));
+            }
+
             _ => todo!("unknown character"),
         }
     }
@@ -239,5 +252,10 @@ mod tests {
     #[test]
     fn multiple_dots_are_seperated() {
         assert_eq!(tokenize("3.4.2"), vec![Number(3.4), Dot, Number(2.0)]);
+    }
+
+    #[test]
+    fn a_hex_turns_to_a_color() {
+        assert_eq!(tokenize("#ffffff"), vec![Color("ffffff".to_string())]);
     }
 }

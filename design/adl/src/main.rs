@@ -1,5 +1,5 @@
 fn main() {
-    let input = r#"3.3"#;
+    let input = r#"#ffffff"#;
 
     let tokens = adl::tokenizer::tokenize(input);
 

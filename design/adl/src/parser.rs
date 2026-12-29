@@ -13,6 +13,8 @@ pub struct BoxNode {
     pub header: Header,
     /// The node's settings
     pub settings: Vec<Setting>,
+    /// A boxes children
+    pub children: Vec<BoxNode>,
 }
 
 /// A node's header
@@ -20,6 +22,8 @@ pub struct BoxNode {
 pub struct Header {
     /// What the kind of box it is
     pub kind: Kind,
+    /// The share the box has
+    pub share: Option<Value>,
 }
 
 /// A single setting
@@ -136,6 +140,41 @@ impl Tokens {
             other => todo!("expected a value, got {other:?}"),
         }
     }
+
+    fn expect_header(&mut self) -> Header {
+        let word = self.expect_name();
+
+        let kind = match word.as_str() {
+            "box" => Kind::Box,
+            "button" => Kind::Button,
+            "input" => Kind::Input,
+            "canvas" => Kind::Canvas,
+            "row" => Kind::Row,
+            "column" => Kind::Column,
+            "layers" => Kind::Layers,
+            "list" => Kind::List,
+            _ => todo!("missing word"),
+        };
+
+        let mut share = None;
+
+        while self
+            .tokens
+            .next_if(|token| token.kind == TokenKind::Comma)
+            .is_some()
+        {
+            match self.expect_name().as_str() {
+                "share" => {
+                    self.expect(TokenKind::LeftParen);
+                    share = Some(self.expect_value());
+                    self.expect(TokenKind::RightParen);
+                }
+                _ => todo!("unknown header word"),
+            }
+        }
+
+        Header { kind, share: share }
+    }
 }
 
 /// Turns a list of tokens into a box node
@@ -148,19 +187,7 @@ pub fn parse(tokens: Vec<Token>) -> BoxNode {
 
     tokens.expect(TokenKind::Colon);
 
-    let word = tokens.expect_name();
-
-    let kind = match word.as_str() {
-        "box" => Kind::Box,
-        "button" => Kind::Button,
-        "input" => Kind::Input,
-        "canvas" => Kind::Canvas,
-        "row" => Kind::Row,
-        "column" => Kind::Column,
-        "layers" => Kind::Layers,
-        "list" => Kind::List,
-        _ => todo!("missing word"),
-    };
+    let header = tokens.expect_header();
 
     tokens.expect(TokenKind::LeftBracket);
 
@@ -170,8 +197,9 @@ pub fn parse(tokens: Vec<Token>) -> BoxNode {
 
     BoxNode {
         name: name,
-        header: Header { kind: kind },
+        header: header,
         settings: settings,
+        children: vec![],
     }
 }
 
@@ -187,8 +215,12 @@ mod tests {
             parse(tokenize("hi: box []").tokens),
             BoxNode {
                 name: "hi".to_string(),
-                header: Header { kind: Kind::Box },
-                settings: vec![]
+                header: Header {
+                    kind: Kind::Box,
+                    share: None
+                },
+                settings: vec![],
+                children: vec![]
             }
         )
     }

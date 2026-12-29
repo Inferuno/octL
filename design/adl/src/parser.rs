@@ -231,6 +231,8 @@ impl Tokens {
                 "align" => {
                     self.expect(TokenKind::LeftParen);
 
+                    align.push(self.expect_value());
+
                     while self
                         .tokens
                         .next_if(|token| token.kind == TokenKind::Comma)
@@ -252,6 +254,8 @@ impl Tokens {
 
                     let b = self.expect_value();
 
+                    self.expect(TokenKind::RightParen);
+
                     aspect_ratio = Some((a, b));
                 }
 
@@ -264,7 +268,7 @@ impl Tokens {
                             .is_some()
                         {
                             let value = self.expect_value();
-                            self.expect(TokenKind::RightBrace);
+                            self.expect(TokenKind::RightParen);
                             FitContents::Only(value)
                         } else {
                             FitContents::Both
@@ -299,6 +303,7 @@ impl Tokens {
                 "style" => {
                     self.expect(TokenKind::LeftParen);
 
+                    style.push(self.expect_value());
                     while self
                         .tokens
                         .next_if(|token| token.kind == TokenKind::Comma)

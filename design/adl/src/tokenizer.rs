@@ -5,14 +5,20 @@
 pub enum Tokens {
     /// Words without quotes, like `hi` or `box`
     Name(String),
+    /// A string, like `"string!"`
+    Text(String),
+    /// A documentational comment, like `/// this is a doc`
+    DocComment(String),
+
+    // Single char tokens
     /// A `:`
     Colon,
     /// A `[`
     RightBracket,
     /// A `]`
     LeftBracket,
-    /// A string, like `"string!"`
-    Text(String),
+    /// A `,`
+    Comma,
 }
 
 /// Turns plain ADL code into tokens
@@ -31,29 +37,46 @@ pub fn tokenize(input: &str) -> Vec<Tokens> {
             ':' => tokens.push(Tokens::Colon),
             '[' => tokens.push(Tokens::LeftBracket),
             ']' => tokens.push(Tokens::RightBracket),
+            ',' => tokens.push(Tokens::Comma),
 
             // Names
             'a'..='z' => {
-                let mut word: Vec<char> = Vec::new();
+                let mut words: String = String::new();
 
-                word.push(char);
+                words.push(char);
                 while let Some(letter) = chars.next_if(|letter| matches!(letter, 'a'..='z' | '_')) {
-                    word.push(letter);
+                    words.push(letter);
                 }
 
-                tokens.push(Tokens::Name(word.into_iter().collect()));
+                tokens.push(Tokens::Name(words));
             }
 
             // Strings
             '"' => {
-                let mut word: Vec<char> = Vec::new();
+                let mut words: String = String::new();
 
                 while let Some(letter) = chars.next_if(|letter| *letter != '"') {
-                    word.push(letter);
+                    words.push(letter);
                 }
                 chars.next();
 
-                tokens.push(Tokens::Text(word.into_iter().collect()));
+                tokens.push(Tokens::Text(words));
+            }
+
+            // Comments
+            '/' => {
+                let mut words: String = String::new();
+
+                if chars.next_if_eq(&'/').is_some() {
+                    if chars.next_if_eq(&'/').is_some() {
+                        while let Some(letter) = chars.next_if(|letter| *letter != '\n') {
+                            words.push(letter);
+                        }
+                        tokens.push(Tokens::DocComment(words.trim().to_string()));
+                    } else {
+                        while let Some(_) = chars.next_if(|letter| *letter != '\n') {}
+                    }
+                }
             }
 
             _ => todo!("unknown character"),
@@ -73,11 +96,11 @@ mod tests {
         assert_eq!(
             tokenize("hi: box []"),
             vec![
-                Tokens::Name("hi".to_string()),
-                Tokens::Colon,
-                Tokens::Name("box".to_string()),
-                Tokens::LeftBracket,
-                Tokens::RightBracket
+                Name("hi".to_string()),
+                Colon,
+                Name("box".to_string()),
+                LeftBracket,
+                RightBracket
             ]
         )
     }
@@ -91,6 +114,14 @@ mod tests {
                 Colon,
                 Text("Hello there".to_string())
             ]
+        )
+    }
+
+    #[test]
+    fn doc_comments_are_stored_comments_are_not() {
+        assert_eq!(
+            tokenize("/// aaa\n// gone"),
+            vec![DocComment("aaa".to_string())]
         )
     }
 }

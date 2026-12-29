@@ -1,11 +1,11 @@
 fn main() {
-    let input = r#"#ffffff"#;
+    let result = adl::tokenizer::tokenize("hi: @ box ^ [ text: \"oops");
 
-    let tokens = adl::tokenizer::tokenize(input);
-
-    for token in &tokens {
+    for token in &result.tokens {
         println!("{token:?}");
     }
 
-    println!("{} tokens", tokens.len());
+    for error in &result.errors {
+        println!("ERROR {error:?}");
+    }
 }

@@ -43,6 +43,15 @@ pub enum TokenKind {
     RightBrace,
 }
 
+/// Every error the tokenizer can come across
+#[derive(Debug, PartialEq)]
+pub enum ErrorKind {
+    /// An unknown character, like `@`
+    UnknownCharacter,
+    /// An unclosed string, like `"un`
+    UnclosedString,
+}
+
 /// A single token
 #[derive(Debug, PartialEq)]
 pub struct Token {
@@ -52,11 +61,30 @@ pub struct Token {
     pub start: usize,
 }
 
+/// A single error
+#[derive(Debug, PartialEq)]
+pub struct Error {
+    /// The error's kind
+    kind: ErrorKind,
+    /// Where the error starts in the file (in bytes)
+    start: usize,
+}
+
+/// The tokens and errors that tokenize produces
+#[derive(Debug, PartialEq)]
+pub struct Tokenized {
+    /// The tokens that tokenize produces
+    pub tokens: Vec<Token>,
+    /// The errors that tokenize produces
+    pub errors: Vec<Error>,
+}
+
 /// Turns plain ADL code into tokens
-pub fn tokenize(input: &str) -> Vec<Token> {
+pub fn tokenize(input: &str) -> Tokenized {
     let mut chars = input.char_indices().peekable();
 
     let mut tokens: Vec<Token> = Vec::new();
+    let mut problems: Vec<Error> = Vec::new();
 
     while let Some((index, char)) = chars.next() {
         if char::is_whitespace(char) {
@@ -100,6 +128,12 @@ pub fn tokenize(input: &str) -> Vec<Token> {
                     words.push(letter);
                 }
                 chars.next();
+                if chars.next().is_none() {
+                    problems.push(Error {
+                        kind: ErrorKind::UnclosedString,
+                        start: index,
+                    });
+                }
 
                 TokenKind::Text(words)
             }
@@ -155,7 +189,13 @@ pub fn tokenize(input: &str) -> Vec<Token> {
                 TokenKind::Color(color)
             }
 
-            _ => todo!("unknown character"),
+            _ => {
+                problems.push(Error {
+                    kind: ErrorKind::UnknownCharacter,
+                    start: index,
+                });
+                continue;
+            }
         };
 
         tokens.push(Token {
@@ -164,7 +204,10 @@ pub fn tokenize(input: &str) -> Vec<Token> {
         });
     }
 
-    tokens
+    Tokenized {
+        tokens: tokens,
+        errors: problems,
+    }
 }
 
 #[cfg(test)]
@@ -174,6 +217,7 @@ mod tests {
 
     fn kinds(input: &str) -> Vec<TokenKind> {
         tokenize(input)
+            .tokens
             .into_iter()
             .map(|token| token.kind)
             .collect()

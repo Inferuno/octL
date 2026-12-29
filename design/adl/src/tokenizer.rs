@@ -64,7 +64,7 @@ pub enum TokenKind {
 #[derive(Debug, PartialEq)]
 pub enum ErrorKind {
     /// An unknown character, like `@`
-    UnknownCharacter,
+    UnknownCharacter(char),
     /// An unclosed string, like `"un`
     UnclosedString,
     /// When there isn't a version at the top
@@ -235,9 +235,9 @@ pub fn tokenize(input: &str) -> Tokenized {
                 TokenKind::Color(color)
             }
 
-            _ => {
+            other => {
                 problems.push(Error {
-                    kind: ErrorKind::UnknownCharacter,
+                    kind: ErrorKind::UnknownCharacter(other),
                     start: index,
                 });
                 continue;

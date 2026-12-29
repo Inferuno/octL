@@ -311,7 +311,7 @@ corners: layers [
 | `/` | a folder |
 | `.` | a file, a style in a file, or a token in a group |
 | `$` | a token |
-| `{ }` | filled in by the program |
+| `{ }` | an insert, filled in by the program |
 | `#` | a color |
 | `%` | how much of the parent, only in `max_width` |
 | `" "` | words |

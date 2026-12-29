@@ -101,6 +101,15 @@ pub enum Value {
     Name(String),
     /// A file path, like `/cute.warnings`
     Path(Path),
+    /// An insert, like `{message}`
+    Insert(String),
+    /// A token, like `$tok_round`
+    Token {
+        /// The group a token may be placed in
+        group: Option<String>,
+        /// The name of that token
+        name: String,
+    },
 }
 
 struct Tokens {
@@ -184,6 +193,42 @@ impl Tokens {
                 kind: TokenKind::Name(name),
                 ..
             }) => Value::Name(name),
+
+            Some(Token {
+                kind: TokenKind::LeftBrace,
+                ..
+            }) => {
+                let value = self.expect_name();
+
+                self.expect(TokenKind::RightBrace);
+
+                Value::Insert(value)
+            }
+
+            Some(Token {
+                kind: TokenKind::Dollar,
+                ..
+            }) => {
+                let a = self.expect_name();
+
+                if self
+                    .tokens
+                    .next_if(|token| token.kind == TokenKind::Dot)
+                    .is_some()
+                {
+                    let b = self.expect_name();
+
+                    Value::Token {
+                        group: Some(a),
+                        name: b,
+                    }
+                } else {
+                    Value::Token {
+                        group: None,
+                        name: a,
+                    }
+                }
+            }
 
             other => todo!("expected a value, got {other:?}"),
         }
@@ -433,5 +478,27 @@ mod tests {
 
         assert_eq!(parsed.settings.len(), 4);
         assert_eq!(parsed.settings[1].value, Value::Number(14.0));
+    }
+
+    #[test]
+    fn every_header_word_parses() {
+        let inputs = [
+            "hi: box []",
+            "hi: box, share(2) []",
+            "hi: box, scroll(vertical) []",
+            "hi: box, max_width(75%) []",
+            "hi: box, aspect_ratio(16:9) []",
+            "hi: box, fit_contents []",
+            "hi: box, fit_contents(vertical) []",
+            "hi: box, align(right) []",
+            "hi: box, align(right, bottom) []",
+            "hi: box, style(pill) []",
+            "hi: box, style(pill, .colors.danger, /cute.colors.warning) []",
+            "hi: box, share(2), align(right), style(pill) [ text: \"hi\", padding: 14, gap: small, text_color: #c92f2f, picture: /simple/icons.plane, ]",
+        ];
+
+        for input in inputs {
+            parse(tokenize(input).tokens);
+        }
     }
 }

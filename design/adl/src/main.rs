@@ -1,5 +1,5 @@
 fn main() {
-    let result = adl::tokenizer::tokenize("hi: @ box ^ [ text: \"oops");
+    let result = adl::tokenizer::tokenize("ADL 1.0\nhi: @ box ^ [ text: \"oops");
 
     for token in &result.tokens {
         println!("{token:?}");

@@ -2,7 +2,7 @@
 
 /// Every token that an ADL file can have
 #[derive(Debug, PartialEq)]
-pub enum Tokens {
+pub enum TokenKind {
     // Multi char tokens
     /// Words without quotes, like `hi` or `box`
     Name(String),
@@ -43,73 +43,83 @@ pub enum Tokens {
     RightBrace,
 }
 
+/// A single token
+#[derive(Debug, PartialEq)]
+pub struct Token {
+    /// The token's kind
+    pub kind: TokenKind,
+    /// Where the token starts in the file (in bytes)
+    pub start: usize,
+}
+
 /// Turns plain ADL code into tokens
-pub fn tokenize(input: &str) -> Vec<Tokens> {
-    let mut chars = input.chars().peekable();
+pub fn tokenize(input: &str) -> Vec<Token> {
+    let mut chars = input.char_indices().peekable();
 
-    let mut tokens: Vec<Tokens> = Vec::new();
+    let mut tokens: Vec<Token> = Vec::new();
 
-    while let Some(char) = chars.next() {
+    while let Some((index, char)) = chars.next() {
         if char::is_whitespace(char) {
             continue;
         }
 
-        match char {
+        let token_kind = match char {
             // Single character tokens
-            ':' => tokens.push(Tokens::Colon),
-            ',' => tokens.push(Tokens::Comma),
-            '.' => tokens.push(Tokens::Dot),
-            '$' => tokens.push(Tokens::Dollar),
-            '%' => tokens.push(Tokens::Percent),
+            ':' => TokenKind::Colon,
+            ',' => TokenKind::Comma,
+            '.' => TokenKind::Dot,
+            '$' => TokenKind::Dollar,
+            '%' => TokenKind::Percent,
 
-            '[' => tokens.push(Tokens::LeftBracket),
-            ']' => tokens.push(Tokens::RightBracket),
-            '(' => tokens.push(Tokens::LeftParen),
-            ')' => tokens.push(Tokens::RightParen),
-            '{' => tokens.push(Tokens::LeftBrace),
-            '}' => tokens.push(Tokens::RightBrace),
+            '[' => TokenKind::LeftBracket,
+            ']' => TokenKind::RightBracket,
+            '(' => TokenKind::LeftParen,
+            ')' => TokenKind::RightParen,
+            '{' => TokenKind::LeftBrace,
+            '}' => TokenKind::RightBrace,
 
             // Names
             'a'..='z' => {
                 let mut words = String::new();
 
                 words.push(char);
-                while let Some(letter) =
-                    chars.next_if(|letter| matches!(letter, 'a'..='z' | '_' | '0'..='9'))
+                while let Some((_, letter)) =
+                    chars.next_if(|(_, letter)| matches!(letter, 'a'..='z' | '_' | '0'..='9'))
                 {
                     words.push(letter);
                 }
 
-                tokens.push(Tokens::Name(words));
+                TokenKind::Name(words)
             }
 
             // Strings
             '"' => {
                 let mut words = String::new();
 
-                while let Some(letter) = chars.next_if(|letter| *letter != '"') {
+                while let Some((_, letter)) = chars.next_if(|(_, letter)| *letter != '"') {
                     words.push(letter);
                 }
                 chars.next();
 
-                tokens.push(Tokens::Text(words));
+                TokenKind::Text(words)
             }
 
             // Comments
             '/' => {
                 let mut words = String::new();
 
-                if chars.next_if_eq(&'/').is_some() {
-                    if chars.next_if_eq(&'/').is_some() {
-                        while let Some(letter) = chars.next_if(|letter| *letter != '\n') {
+                if chars.next_if(|(_, char)| *char == '/').is_some() {
+                    if chars.next_if(|(_, char)| *char == '/').is_some() {
+                        while let Some((_, letter)) = chars.next_if(|(_, letter)| *letter != '\n') {
                             words.push(letter);
                         }
-                        tokens.push(Tokens::DocComment(words.trim().to_string()));
+                        TokenKind::DocComment(words.trim().to_string())
                     } else {
-                        while let Some(_) = chars.next_if(|letter| *letter != '\n') {}
+                        while let Some(_) = chars.next_if(|(_, letter)| *letter != '\n') {}
+                        continue;
                     }
                 } else {
-                    tokens.push(Tokens::Slash);
+                    TokenKind::Slash
                 }
             }
 
@@ -118,35 +128,40 @@ pub fn tokenize(input: &str) -> Vec<Tokens> {
                 let mut numbers = String::new();
 
                 numbers.push(char);
-                while let Some(number) = chars.next_if(|number| number.is_ascii_digit()) {
+                while let Some((_, number)) = chars.next_if(|(_, number)| number.is_ascii_digit()) {
                     numbers.push(number);
                 }
 
                 // check for '.'
-                if chars.next_if_eq(&'.').is_some() {
+                if chars.next_if(|(_, char)| *char == '.').is_some() {
                     numbers.push('.');
                 }
 
-                while let Some(number) = chars.next_if(|number| number.is_ascii_digit()) {
+                while let Some((_, number)) = chars.next_if(|(_, number)| number.is_ascii_digit()) {
                     numbers.push(number);
                 }
 
-                tokens.push(Tokens::Number(numbers.parse().unwrap()));
+                TokenKind::Number(numbers.parse().unwrap())
             }
 
             // Colors
             '#' => {
                 let mut color = String::new();
 
-                while let Some(char) = chars.next_if(|char| char.is_ascii_hexdigit()) {
+                while let Some((_, char)) = chars.next_if(|(_, char)| char.is_ascii_hexdigit()) {
                     color.push(char);
                 }
 
-                tokens.push(Tokens::Color(color));
+                TokenKind::Color(color)
             }
 
             _ => todo!("unknown character"),
-        }
+        };
+
+        tokens.push(Token {
+            kind: token_kind,
+            start: index,
+        });
     }
 
     tokens
@@ -155,12 +170,19 @@ pub fn tokenize(input: &str) -> Vec<Tokens> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Tokens::*;
+    use TokenKind::*;
+
+    fn kinds(input: &str) -> Vec<TokenKind> {
+        tokenize(input)
+            .into_iter()
+            .map(|token| token.kind)
+            .collect()
+    }
 
     #[test]
     fn basic_line_becomes_tokens() {
         assert_eq!(
-            tokenize("hi: box []"),
+            kinds("hi: box []"),
             vec![
                 Name("hi".to_string()),
                 Colon,
@@ -174,7 +196,7 @@ mod tests {
     #[test]
     fn strings_get_tokenized() {
         assert_eq!(
-            tokenize("text: \"Hello there\""),
+            kinds("text: \"Hello there\""),
             vec![
                 Name("text".to_string()),
                 Colon,
@@ -186,20 +208,20 @@ mod tests {
     #[test]
     fn doc_comments_are_stored_comments_are_not() {
         assert_eq!(
-            tokenize("/// aaa\n// gone"),
+            kinds("/// aaa\n// gone"),
             vec![DocComment("aaa".to_string())]
         )
     }
 
     #[test]
     fn slash_is_separate_from_comments() {
-        assert_eq!(tokenize("/cute"), vec![Slash, Name("cute".to_string())])
+        assert_eq!(kinds("/cute"), vec![Slash, Name("cute".to_string())])
     }
 
     #[test]
     fn symbols_get_tokenized() {
         assert_eq!(
-            tokenize("style(.colors.danger_1) {message} $cream %"),
+            kinds("style(.colors.danger_1) {message} $cream %"),
             vec![
                 Name("style".to_string()),
                 LeftParen,
@@ -221,41 +243,41 @@ mod tests {
     #[test]
     fn whitespace_does_not_matter() {
         assert_eq!(
-            tokenize("hi: box [ text: \"hi\", ]"),
-            tokenize("hi: box [\n    text: \"hi\",\n]\n")
+            kinds("hi: box [ text: \"hi\", ]"),
+            kinds("hi: box [\n    text: \"hi\",\n]\n")
         );
     }
 
     #[test]
     fn text_keeps_slashes() {
         assert_eq!(
-            tokenize("\"https://google.com\""),
+            kinds("\"https://google.com\""),
             vec![Text("https://google.com".to_string())]
         );
     }
 
     #[test]
     fn an_empty_file_has_no_tokens() {
-        assert_eq!(tokenize(""), vec![]);
+        assert_eq!(kinds(""), vec![]);
     }
 
     #[test]
     fn a_number_is_a_number_token() {
-        assert_eq!(tokenize("3"), vec![Number(3.0)]);
+        assert_eq!(kinds("3"), vec![Number(3.0)]);
     }
 
     #[test]
     fn a_decimal_is_a_number_token() {
-        assert_eq!(tokenize("3.4"), vec![Number(3.4)]);
+        assert_eq!(kinds("3.4"), vec![Number(3.4)]);
     }
 
     #[test]
     fn multiple_dots_are_seperated() {
-        assert_eq!(tokenize("3.4.2"), vec![Number(3.4), Dot, Number(2.0)]);
+        assert_eq!(kinds("3.4.2"), vec![Number(3.4), Dot, Number(2.0)]);
     }
 
     #[test]
     fn a_hex_turns_to_a_color() {
-        assert_eq!(tokenize("#ffffff"), vec![Color("ffffff".to_string())]);
+        assert_eq!(kinds("#ffffff"), vec![Color("ffffff".to_string())]);
     }
 }

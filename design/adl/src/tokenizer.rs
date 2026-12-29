@@ -10,6 +10,8 @@ pub enum Tokens {
     Text(String),
     /// A documentation comment, like `/// this is a doc`
     DocComment(String),
+    /// A number, like `4.2`
+    Number(f32),
 
     // Single char tokens
     /// A `:`
@@ -67,7 +69,7 @@ pub fn tokenize(input: &str) -> Vec<Tokens> {
 
             // Names
             'a'..='z' => {
-                let mut words: String = String::new();
+                let mut words = String::new();
 
                 words.push(char);
                 while let Some(letter) =
@@ -81,7 +83,7 @@ pub fn tokenize(input: &str) -> Vec<Tokens> {
 
             // Strings
             '"' => {
-                let mut words: String = String::new();
+                let mut words = String::new();
 
                 while let Some(letter) = chars.next_if(|letter| *letter != '"') {
                     words.push(letter);
@@ -93,7 +95,7 @@ pub fn tokenize(input: &str) -> Vec<Tokens> {
 
             // Comments
             '/' => {
-                let mut words: String = String::new();
+                let mut words = String::new();
 
                 if chars.next_if_eq(&'/').is_some() {
                     if chars.next_if_eq(&'/').is_some() {
@@ -107,6 +109,27 @@ pub fn tokenize(input: &str) -> Vec<Tokens> {
                 } else {
                     tokens.push(Tokens::Slash);
                 }
+            }
+
+            // Number
+            '0'..='9' => {
+                let mut numbers = String::new();
+
+                numbers.push(char);
+                while let Some(number) = chars.next_if(|number| number.is_ascii_digit()) {
+                    numbers.push(number);
+                }
+
+                // check for '.'
+                if chars.next_if_eq(&'.').is_some() {
+                    numbers.push('.');
+                }
+
+                while let Some(number) = chars.next_if(|number| number.is_ascii_digit()) {
+                    numbers.push(number);
+                }
+
+                tokens.push(Tokens::Number(numbers.parse().unwrap()));
             }
 
             _ => todo!("unknown character"),
@@ -201,5 +224,20 @@ mod tests {
     #[test]
     fn an_empty_file_has_no_tokens() {
         assert_eq!(tokenize(""), vec![]);
+    }
+
+    #[test]
+    fn a_number_is_a_number_token() {
+        assert_eq!(tokenize("3"), vec![Number(3.0)]);
+    }
+
+    #[test]
+    fn a_decimal_is_a_number_token() {
+        assert_eq!(tokenize("3.4"), vec![Number(3.4)]);
+    }
+
+    #[test]
+    fn multiple_dots_are_seperated() {
+        assert_eq!(tokenize("3.4.2"), vec![Number(3.4), Dot, Number(2.0)]);
     }
 }

@@ -57,6 +57,12 @@ pub enum Kind {
 pub enum Value {
     /// A word value, like `text: ""`
     Words(String),
+    /// A number value, like `padding: 4`
+    Number(f32),
+    /// A color value, like `#ffffff`
+    Color(String),
+    /// A name, like `padding: small`
+    Name(String),
 }
 
 struct Tokens {
@@ -115,6 +121,18 @@ impl Tokens {
                 kind: TokenKind::Text(words),
                 ..
             }) => Value::Words(words),
+            Some(Token {
+                kind: TokenKind::Color(color),
+                ..
+            }) => Value::Color(color),
+            Some(Token {
+                kind: TokenKind::Number(num),
+                ..
+            }) => Value::Number(num),
+            Some(Token {
+                kind: TokenKind::Name(name),
+                ..
+            }) => Value::Name(name),
             other => todo!("expected a value, got {other:?}"),
         }
     }
@@ -173,5 +191,23 @@ mod tests {
                 settings: vec![]
             }
         )
+    }
+
+    #[test]
+    fn all_4_value_types_get_saved() {
+        let parsed = parse(
+            tokenize(
+                r#"hi: box [
+            text: "hi",
+            padding: 14,
+            gap: small,
+            text_color: #c92f2f
+        ]"#,
+            )
+            .tokens,
+        );
+
+        assert_eq!(parsed.settings.len(), 4);
+        assert_eq!(parsed.settings[1].value, Value::Number(14.0));
     }
 }

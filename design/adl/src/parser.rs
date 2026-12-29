@@ -14,7 +14,7 @@ pub struct BoxNode {
     /// The node's settings
     pub settings: Vec<Setting>,
     /// A boxes children
-    pub children: Vec<BoxNode>,
+    pub children: Vec<Child>,
 }
 
 /// A node's header
@@ -112,6 +112,15 @@ pub enum Value {
     },
 }
 
+/// What a child can be
+#[derive(Debug, PartialEq)]
+pub enum Child {
+    /// A box in the file
+    Box(BoxNode),
+    /// A box in another file, like `.chat`
+    Path(Path),
+}
+
 fn match_kind(word: &str) -> Option<Kind> {
     match word {
         "box" => Some(Kind::Box),
@@ -148,17 +157,31 @@ impl Tokens {
         }
     }
 
-    fn expect_settings(&mut self) -> (Vec<Setting>, Vec<BoxNode>) {
+    fn expect_inside(&mut self) -> (Vec<Setting>, Vec<Child>) {
         let mut settings = Vec::new();
         let mut children = Vec::new();
 
         while matches!(
             self.tokens.peek(),
             Some(Token {
-                kind: TokenKind::Name(_),
+                kind: TokenKind::Name(_) | TokenKind::Dot,
                 ..
             })
         ) {
+            if matches!(
+                self.tokens.peek(),
+                Some(Token {
+                    kind: TokenKind::Dot,
+                    ..
+                })
+            ) {
+                children.push(Child::Path(self.expect_path()));
+
+                self.tokens.next_if(|token| token.kind == TokenKind::Comma);
+
+                continue;
+            }
+
             let name = self.expect_name();
             self.expect(TokenKind::Colon);
 
@@ -169,7 +192,7 @@ impl Tokens {
                     ..
                 }) if match_kind(word).is_some()
             ) {
-                children.push(self.expect_box(name));
+                children.push(Child::Box(self.expect_box(name)));
             } else {
                 settings.push(self.expect_setting(name));
             }
@@ -428,7 +451,7 @@ impl Tokens {
 
         self.expect(TokenKind::LeftBracket);
 
-        let (settings, children) = self.expect_settings();
+        let (settings, children) = self.expect_inside();
 
         self.expect(TokenKind::RightBracket);
 

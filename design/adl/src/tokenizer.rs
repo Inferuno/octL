@@ -173,7 +173,6 @@ pub fn tokenize(input: &str) -> Tokenized {
                 while let Some((_, letter)) = chars.next_if(|(_, letter)| *letter != '"') {
                     words.push(letter);
                 }
-                chars.next();
                 if chars.next().is_none() {
                     problems.push(Error {
                         kind: ErrorKind::UnclosedString,

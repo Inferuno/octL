@@ -67,7 +67,7 @@ impl Tokens {
     fn expect(&mut self, expected_kind: TokenKind) {
         match self.tokens.next() {
             Some(token) if token.kind == expected_kind => {}
-            _ => todo!("missing expected"),
+            other => todo!("expected {expected_kind:?}, got {other:?}"),
         };
     }
 
@@ -77,7 +77,45 @@ impl Tokens {
                 kind: TokenKind::Name(name),
                 ..
             }) => name,
-            _ => todo!("unknown token kind"),
+            other => todo!("expected a value, got {other:?}"),
+        }
+    }
+
+    fn expect_settings(&mut self) -> Vec<Setting> {
+        let mut settings = Vec::new();
+
+        while matches!(
+            self.tokens.peek(),
+            Some(Token {
+                kind: TokenKind::Name(_),
+                ..
+            })
+        ) {
+            settings.push(self.expect_setting());
+
+            self.tokens.next_if(|token| token.kind == TokenKind::Comma);
+        }
+
+        settings
+    }
+
+    fn expect_setting(&mut self) -> Setting {
+        let name = self.expect_name();
+
+        self.expect(TokenKind::Colon);
+
+        let value = self.expect_value();
+
+        Setting { name, value }
+    }
+
+    fn expect_value(&mut self) -> Value {
+        match self.tokens.next() {
+            Some(Token {
+                kind: TokenKind::Text(words),
+                ..
+            }) => Value::Words(words),
+            other => todo!("expected a value, got {other:?}"),
         }
     }
 }
@@ -107,12 +145,15 @@ pub fn parse(tokens: Vec<Token>) -> BoxNode {
     };
 
     tokens.expect(TokenKind::LeftBracket);
+
+    let settings = tokens.expect_settings();
+
     tokens.expect(TokenKind::RightBracket);
 
     BoxNode {
         name: name,
         header: Header { kind: kind },
-        settings: vec![],
+        settings: settings,
     }
 }
 

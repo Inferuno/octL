@@ -373,11 +373,14 @@ mod tests {
 
     #[test]
     fn errors_are_found_and_nothing_stops() {
-        assert_eq!(tokenize("hi: @ box ^ [ text: \"oops").errors.len(), 3);
+        assert_eq!(
+            tokenize("ADL 1.0\nhi: @ box ^ [ text: \"oops").errors.len(),
+            3
+        );
     }
 
     #[test]
     fn something_without_an_error_is_fine() {
-        assert_eq!(tokenize("hi: box []").errors, vec![]);
+        assert_eq!(tokenize("ADL 1.0\nhi: box []").errors, vec![]);
     }
 }

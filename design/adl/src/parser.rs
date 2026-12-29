@@ -11,6 +11,8 @@ pub struct BoxNode {
     pub name: String,
     /// The node's header
     pub header: Header,
+    /// The node's settings
+    pub settings: Vec<Setting>,
 }
 
 /// A node's header
@@ -18,6 +20,15 @@ pub struct BoxNode {
 pub struct Header {
     /// What the kind of box it is
     pub kind: Kind,
+}
+
+/// A single setting
+#[derive(Debug, PartialEq)]
+pub struct Setting {
+    /// The name of the setting
+    pub name: String,
+    /// The value of the setting
+    pub value: Value,
 }
 
 /// The kind of boxes there are
@@ -41,15 +52,47 @@ pub enum Kind {
     List,
 }
 
+/// The values that a setting can hold
+#[derive(Debug, PartialEq)]
+pub enum Value {
+    /// A word value, like `text: ""`
+    Words(String),
+}
+
+struct Tokens {
+    tokens: Peekable<IntoIter<Token>>,
+}
+
+impl Tokens {
+    fn expect(&mut self, expected_kind: TokenKind) {
+        match self.tokens.next() {
+            Some(token) if token.kind == expected_kind => {}
+            _ => todo!("missing expected"),
+        };
+    }
+
+    fn expect_name(&mut self) -> String {
+        match self.tokens.next() {
+            Some(Token {
+                kind: TokenKind::Name(name),
+                ..
+            }) => name,
+            _ => todo!("unknown token kind"),
+        }
+    }
+}
+
 /// Turns a list of tokens into a box node
 pub fn parse(tokens: Vec<Token>) -> BoxNode {
-    let mut tokens = tokens.into_iter().peekable();
+    let mut tokens = Tokens {
+        tokens: tokens.into_iter().peekable(),
+    };
 
-    let name = expect_name(&mut tokens);
+    let name = tokens.expect_name();
 
-    expect(&mut tokens, TokenKind::Colon);
+    tokens.expect(TokenKind::Colon);
 
-    let word = expect_name(&mut tokens);
+    let word = tokens.expect_name();
 
     let kind = match word.as_str() {
         "box" => Kind::Box,
@@ -63,28 +106,31 @@ pub fn parse(tokens: Vec<Token>) -> BoxNode {
         _ => todo!("missing word"),
     };
 
-    expect(&mut tokens, TokenKind::LeftBracket);
-    expect(&mut tokens, TokenKind::RightBracket);
+    tokens.expect(TokenKind::LeftBracket);
+    tokens.expect(TokenKind::RightBracket);
 
     BoxNode {
         name: name,
         header: Header { kind: kind },
+        settings: vec![],
     }
 }
 
-fn expect_name(tokens: &mut Peekable<IntoIter<Token>>) -> String {
-    match tokens.next() {
-        Some(Token {
-            kind: TokenKind::Name(name),
-            ..
-        }) => name,
-        _ => todo!("unknown token kind"),
-    }
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-fn expect(tokens: &mut Peekable<IntoIter<Token>>, expected_kind: TokenKind) {
-    match tokens.next() {
-        Some(token) if token.kind == expected_kind => {}
-        _ => todo!("missing expected"),
-    };
+    use crate::tokenizer::tokenize;
+
+    #[test]
+    fn parse_parses_basic_tokens() {
+        assert_eq!(
+            parse(tokenize("hi: box []").tokens),
+            BoxNode {
+                name: "hi".to_string(),
+                header: Header { kind: Kind::Box },
+                settings: vec![]
+            }
+        )
+    }
 }

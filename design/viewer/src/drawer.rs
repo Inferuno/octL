@@ -25,15 +25,9 @@ Ok(
 )
  */
 
-use adl::parser::Value;
+use adl::parser::{BoxNode, Value};
 
-pub fn draw_box(buffer: &mut [u32], screen_width: usize, screen_height: usize) {
-    let path = std::env::args().nth(1).expect("no file was given");
-
-    let text = std::fs::read_to_string(&path).expect("can't read notes.txt");
-
-    let node = adl::parser::parse(adl::tokenizer::tokenize(&text).tokens).unwrap();
-
+pub fn draw_box(buffer: &mut [u32], screen_width: usize, screen_height: usize, node: BoxNode) {
     let mut bg_color = None;
 
     for setting in node.settings {

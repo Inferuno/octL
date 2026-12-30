@@ -25,7 +25,7 @@ Ok(
 )
  */
 
-use adl::parser::{BoxNode, Value};
+use adl_compiler::parser::{BoxNode, Value};
 
 pub fn draw_box(buffer: &mut [u32], screen_width: usize, screen_height: usize, node: BoxNode) {
     let mut bg_color = None;

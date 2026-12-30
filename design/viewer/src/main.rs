@@ -20,8 +20,7 @@ fn main() {
 
     window.set_target_fps(60);
 
-    drawer::draw_rect(&mut buffer, WIDTH, 100, 50, 200, 100, 0xC92F2F);
-    drawer::draw_rect(&mut buffer, WIDTH, 220, 100, 200, 100, 0x2F6FC9);
+    drawer::draw_box(&mut buffer, WIDTH, HEIGHT);
 
     while window.is_open() && !window.is_key_down(Key::Escape) {
         // We unwrap here as we want this code to exit if it fails. Real applications may want to handle this in a different way

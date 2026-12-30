@@ -1,3 +1,3 @@
 [workspace]
-    members = ["design/adl"]
+    members = ["design/adl", "design/viewer"]
     resolver = "3"

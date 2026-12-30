@@ -8,8 +8,8 @@ Everything in octL is a box, so you can drag the chat out of an app and put it n
 
 ## Folders
 
-- `documentation`: the documentation behind everything octL.
-- `design`: the source code behind ADL, ADLS, and the design app.
+- `documentation`: the documentation behind everything octL
+- `design`: the source code behind ADL, ADLS, and the design app
 
 ## AI
 

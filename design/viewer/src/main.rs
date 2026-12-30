@@ -1,3 +1,4 @@
+use adl::parser::File;
 use minifb::{Key, Window, WindowOptions};
 
 const WIDTH: usize = 640;
@@ -34,10 +35,11 @@ fn main() {
                 let parsed = adl::parser::parse(tokenized.tokens);
 
                 match parsed {
-                    Ok(node) => {
+                    Ok(File::BoxNode(node)) => {
                         buffer.fill(0xFFFFFF);
                         drawer::draw_box(&mut buffer, WIDTH, HEIGHT, node);
                     }
+                    Ok(File::App(app)) => println!("{app:?}"),
                     Err(problem) => println!("{problem:?}"),
                 }
 

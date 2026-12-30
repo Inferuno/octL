@@ -39,7 +39,7 @@ pub fn draw_box(buffer: &mut [u32], screen_width: usize, screen_height: usize, n
                     println!("bad type on background_color")
                 }
             }
-            _ => todo!("unknown setting"),
+            _ => println!("unknown setting"),
         }
     }
 

@@ -4,6 +4,26 @@ use std::{iter::Peekable, vec::IntoIter};
 
 use crate::tokenizer::{Token, TokenKind};
 
+/// What an ADL file can contain
+#[derive(Debug, PartialEq)]
+pub enum File {
+    /// The App box
+    App(App),
+    /// Any regular box
+    BoxNode(BoxNode),
+}
+
+/// The top level ADL file, a box like `my_app []`
+#[derive(Debug, PartialEq)]
+pub struct App {
+    /// The apps name
+    pub name: String,
+    /// The apps child
+    pub children: Vec<Child>,
+    /// The apps setting it could have
+    pub settings: Vec<Setting>,
+}
+
 /// A single node on the AST
 #[derive(Debug, PartialEq)]
 pub struct BoxNode {
@@ -534,7 +554,7 @@ pub struct Problem {
 /// A fully parsed box
 
 /// Turns a list of tokens into an adl box node
-pub fn parse(mut tokens: Vec<Token>) -> Result<BoxNode, Problem> {
+pub fn parse(mut tokens: Vec<Token>) -> Result<File, Problem> {
     tokens.retain(|token| !matches!(token.kind, TokenKind::DocComment(_)));
 
     let mut tokens = Tokens {
@@ -542,9 +562,24 @@ pub fn parse(mut tokens: Vec<Token>) -> Result<BoxNode, Problem> {
     };
 
     let name = tokens.expect_name()?;
-    tokens.expect(TokenKind::Colon)?;
 
-    tokens.expect_box(name)
+    if tokens
+        .tokens
+        .next_if(|token| token.kind == TokenKind::Colon)
+        .is_some()
+    {
+        return Ok(File::BoxNode(tokens.expect_box(name)?));
+    } else {
+        tokens.expect(TokenKind::LeftBracket)?;
+
+        let (settings, children) = tokens.expect_inside()?;
+
+        Ok(File::App(App {
+            name,
+            children,
+            settings,
+        }))
+    }
 }
 
 #[cfg(test)]
@@ -557,7 +592,7 @@ mod tests {
     fn parse_parses_basic_tokens() {
         assert_eq!(
             parse(tokenize("hi: box []").tokens).unwrap(),
-            BoxNode {
+            File::BoxNode(BoxNode {
                 name: "hi".to_string(),
                 header: Header {
                     kind: Kind::Box,
@@ -571,13 +606,13 @@ mod tests {
                 },
                 settings: vec![],
                 children: vec![]
-            }
+            })
         )
     }
 
     #[test]
     fn all_4_value_types_get_saved() {
-        let parsed = parse(
+        let file = parse(
             tokenize(
                 r#"hi: box [
             text: "hi",
@@ -590,8 +625,12 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(parsed.settings.len(), 4);
-        assert_eq!(parsed.settings[1].value, Value::Number(14.0));
+        let File::BoxNode(node) = file else {
+            panic!("expect box")
+        };
+
+        assert_eq!(node.settings.len(), 4);
+        assert_eq!(node.settings[1].value, Value::Number(14.0));
     }
 
     #[test]

@@ -137,7 +137,6 @@ fn match_kind(word: &str) -> Option<Kind> {
 
 struct Tokens {
     tokens: Peekable<IntoIter<Token>>,
-    problems: Vec<Problem>,
 }
 
 impl Tokens {
@@ -301,10 +300,15 @@ impl Tokens {
     }
 
     fn expect_header(&mut self) -> Result<Header, Problem> {
+        let start = self.next_start();
+
         let word = self.expect_name()?;
 
         let Some(kind) = match_kind(&word) else {
-            todo!("{word} isn't a kind of box")
+            return Err(Problem {
+                error: ErrorKind::UnknownBoxKind(word),
+                start,
+            });
         };
 
         let mut share = None;
@@ -421,7 +425,7 @@ impl Tokens {
                 }
 
                 other => {
-                    self.problems.push(Problem {
+                    return Err(Problem {
                         error: ErrorKind::UnknownHeaderWord(other.to_string()),
                         start,
                     });
@@ -514,6 +518,8 @@ pub enum ErrorKind {
     ExpectedName(Option<TokenKind>),
     /// When something expects a value but didn't get one
     ExpectedValue(Option<TokenKind>),
+    /// When something gets a box kind that is unknown
+    UnknownBoxKind(String),
 }
 
 /// A single error
@@ -531,7 +537,6 @@ pub struct Problem {
 pub fn parse(tokens: Vec<Token>) -> Result<BoxNode, Problem> {
     let mut tokens = Tokens {
         tokens: tokens.into_iter().peekable(),
-        problems: Vec::new(),
     };
 
     let name = tokens.expect_name()?;

@@ -1,25 +1,8 @@
 //! Turns plain ADL code into tokens.
 
-/// The file type
-#[derive(Debug, PartialEq)]
-pub enum FileType {
-    /// the ADL file type
-    Design,
-    /// the ADLS file type
-    Style,
-}
-
 /// Every token that an ADL file can have
 #[derive(Debug, PartialEq)]
 pub enum TokenKind {
-    /// The first line of a file, like `ADL 1.0`
-    Version {
-        /// The file type, either ADL or ADLS
-        file_type: FileType,
-        /// The version number, like `1.0`
-        number: String,
-    },
-
     // Multi char tokens
     /// Words without quotes, like `hi` or `box`
     Name(String),
@@ -67,8 +50,6 @@ pub enum ErrorKind {
     UnknownCharacter(char),
     /// An unclosed string, like `"un`
     UnclosedString,
-    /// When there isn't a version at the top
-    MissingVersion,
 }
 
 /// A single token
@@ -84,9 +65,9 @@ pub struct Token {
 #[derive(Debug, PartialEq)]
 pub struct Error {
     /// The error's kind
-    kind: ErrorKind,
+    pub kind: ErrorKind,
     /// Where the error starts in the file (in bytes)
-    start: usize,
+    pub start: usize,
 }
 
 /// The tokens and errors that tokenize produces
@@ -104,33 +85,6 @@ pub fn tokenize(input: &str) -> Tokenized {
 
     let mut tokens: Vec<Token> = Vec::new();
     let mut problems: Vec<Error> = Vec::new();
-
-    let mut version_words = input.lines().next().unwrap_or("").split_whitespace();
-    match (version_words.next(), version_words.next()) {
-        (Some("ADL"), Some(version)) => tokens.push(Token {
-            kind: TokenKind::Version {
-                file_type: FileType::Design,
-                number: version.to_string(),
-            },
-            start: 0,
-        }),
-        (Some("ADLS"), Some(version)) => tokens.push(Token {
-            kind: TokenKind::Version {
-                file_type: FileType::Style,
-                number: version.to_string(),
-            },
-            start: 0,
-        }),
-
-        _ => problems.push(Error {
-            kind: ErrorKind::MissingVersion,
-            start: 0,
-        }),
-    }
-
-    if !tokens.is_empty() {
-        while chars.next_if(|(_, letter)| *letter != '\n').is_some() {}
-    }
 
     while let Some((index, char)) = chars.next() {
         if char::is_whitespace(char) {
@@ -303,7 +257,7 @@ mod tests {
     }
 
     #[test]
-    fn slash_is_separate_from_comments() {
+    fn slash_is_seperate_from_comments() {
         assert_eq!(kinds("/cute"), vec![Slash, Name("cute".to_string())])
     }
 
@@ -372,14 +326,11 @@ mod tests {
 
     #[test]
     fn errors_are_found_and_nothing_stops() {
-        assert_eq!(
-            tokenize("ADL 1.0\nhi: @ box ^ [ text: \"oops").errors.len(),
-            3
-        );
+        assert_eq!(tokenize("hi: @ box ^ [ text: \"oops").errors.len(), 3);
     }
 
     #[test]
     fn something_without_an_error_is_fine() {
-        assert_eq!(tokenize("ADL 1.0\nhi: box []").errors, vec![]);
+        assert_eq!(tokenize("hi: box []").errors, vec![]);
     }
 }

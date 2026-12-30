@@ -534,7 +534,9 @@ pub struct Problem {
 /// A fully parsed box
 
 /// Turns a list of tokens into an adl box node
-pub fn parse(tokens: Vec<Token>) -> Result<BoxNode, Problem> {
+pub fn parse(mut tokens: Vec<Token>) -> Result<BoxNode, Problem> {
+    tokens.retain(|token| !matches!(token.kind, TokenKind::DocComment(_)));
+
     let mut tokens = Tokens {
         tokens: tokens.into_iter().peekable(),
     };

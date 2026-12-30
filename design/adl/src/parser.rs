@@ -137,27 +137,42 @@ fn match_kind(word: &str) -> Option<Kind> {
 
 struct Tokens {
     tokens: Peekable<IntoIter<Token>>,
+    problems: Vec<Problem>,
 }
 
 impl Tokens {
-    fn expect(&mut self, expected_kind: TokenKind) {
+    fn expect(&mut self, expected_kind: TokenKind) -> Result<(), Problem> {
+        let start = self.next_start();
+
         match self.tokens.next() {
-            Some(token) if token.kind == expected_kind => {}
-            other => todo!("expected {expected_kind:?}, got {other:?}"),
-        };
+            Some(token) if token.kind == expected_kind => Ok(()),
+            other => Err(Problem {
+                error: ErrorKind::UnexpectedToken {
+                    expected: expected_kind,
+                    found: other.map(|token| token.kind),
+                },
+                start,
+            }),
+        }
     }
 
-    fn expect_name(&mut self) -> String {
+    fn expect_name(&mut self) -> Result<String, Problem> {
+        let start = self.next_start();
+
         match self.tokens.next() {
             Some(Token {
                 kind: TokenKind::Name(name),
                 ..
-            }) => name,
-            other => todo!("expected a value, got {other:?}"),
+            }) => Ok(name),
+
+            other => Err(Problem {
+                error: ErrorKind::ExpectedName(other.map(|token| token.kind)),
+                start,
+            }),
         }
     }
 
-    fn expect_inside(&mut self) -> (Vec<Setting>, Vec<Child>) {
+    fn expect_inside(&mut self) -> Result<(Vec<Setting>, Vec<Child>), Problem> {
         let mut settings = Vec::new();
         let mut children = Vec::new();
 
@@ -175,15 +190,15 @@ impl Tokens {
                     ..
                 })
             ) {
-                children.push(Child::Path(self.expect_path()));
+                children.push(Child::Path(self.expect_path()?));
 
                 self.tokens.next_if(|token| token.kind == TokenKind::Comma);
 
                 continue;
             }
 
-            let name = self.expect_name();
-            self.expect(TokenKind::Colon);
+            let name = self.expect_name()?;
+            self.expect(TokenKind::Colon)?;
 
             if matches!(
                 self.tokens.peek(),
@@ -192,24 +207,24 @@ impl Tokens {
                     ..
                 }) if match_kind(word).is_some()
             ) {
-                children.push(Child::Box(Box::new(self.expect_box(name))));
+                children.push(Child::Box(Box::new(self.expect_box(name)?)));
             } else {
-                settings.push(self.expect_setting(name));
+                settings.push(self.expect_setting(name)?);
             }
 
             self.tokens.next_if(|token| token.kind == TokenKind::Comma);
         }
 
-        (settings, children)
+        Ok((settings, children))
     }
 
-    fn expect_setting(&mut self, name: String) -> Setting {
-        let value = self.expect_value();
+    fn expect_setting(&mut self, name: String) -> Result<Setting, Problem> {
+        let value = self.expect_value()?;
 
-        Setting { name, value }
+        Ok(Setting { name, value })
     }
 
-    fn expect_value(&mut self) -> Value {
+    fn expect_value(&mut self) -> Result<Value, Problem> {
         if matches!(
             self.tokens.peek(),
             Some(Token {
@@ -217,72 +232,76 @@ impl Tokens {
                 ..
             })
         ) {
-            return Value::Path(self.expect_path());
+            return Ok(Value::Path(self.expect_path()?));
         }
 
+        let start = self.next_start();
         match self.tokens.next() {
             Some(Token {
                 kind: TokenKind::Text(words),
                 ..
-            }) => Value::Words(words),
+            }) => Ok(Value::Words(words)),
 
             Some(Token {
                 kind: TokenKind::Color(color),
                 ..
-            }) => Value::Color(color),
+            }) => Ok(Value::Color(color)),
 
             Some(Token {
                 kind: TokenKind::Number(num),
                 ..
-            }) => Value::Number(num),
+            }) => Ok(Value::Number(num)),
 
             Some(Token {
                 kind: TokenKind::Name(name),
                 ..
-            }) => Value::Name(name),
+            }) => Ok(Value::Name(name)),
 
             Some(Token {
                 kind: TokenKind::LeftBrace,
                 ..
             }) => {
-                let value = self.expect_name();
+                let value = self.expect_name()?;
 
-                self.expect(TokenKind::RightBrace);
+                self.expect(TokenKind::RightBrace)?;
 
-                Value::Insert(value)
+                Ok(Value::Insert(value))
             }
 
             Some(Token {
                 kind: TokenKind::Dollar,
                 ..
             }) => {
-                let a = self.expect_name();
+                let a = self.expect_name()?;
 
                 if self
                     .tokens
                     .next_if(|token| token.kind == TokenKind::Dot)
                     .is_some()
                 {
-                    let b = self.expect_name();
+                    let b = self.expect_name()?;
 
-                    Value::Token {
+                    Ok(Value::Token {
                         group: Some(a),
                         name: b,
-                    }
+                    })
                 } else {
-                    Value::Token {
+                    Ok(Value::Token {
                         group: None,
                         name: a,
-                    }
+                    })
                 }
             }
 
-            other => todo!("expected a value, got {other:?}"),
+            other => Err(Problem {
+                error: ErrorKind::ExpectedValue(other.map(|token| token.kind)),
+                start,
+            }),
         }
     }
 
-    fn expect_header(&mut self) -> Header {
-        let word = self.expect_name();
+    fn expect_header(&mut self) -> Result<Header, Problem> {
+        let word = self.expect_name()?;
 
         let Some(kind) = match_kind(&word) else {
             todo!("{word} isn't a kind of box")
@@ -301,44 +320,46 @@ impl Tokens {
             .next_if(|token| token.kind == TokenKind::Comma)
             .is_some()
         {
-            match self.expect_name().as_str() {
+            let start = self.next_start();
+
+            match self.expect_name()?.as_str() {
                 // share ( 4 )
                 "share" => {
-                    self.expect(TokenKind::LeftParen);
+                    self.expect(TokenKind::LeftParen)?;
 
-                    share = Some(self.expect_value());
+                    share = Some(self.expect_value()?);
 
-                    self.expect(TokenKind::RightParen);
+                    self.expect(TokenKind::RightParen)?;
                 }
 
                 // align ( left, bottom )
                 "align" => {
-                    self.expect(TokenKind::LeftParen);
+                    self.expect(TokenKind::LeftParen)?;
 
-                    align.push(self.expect_value());
+                    align.push(self.expect_value()?);
 
                     while self
                         .tokens
                         .next_if(|token| token.kind == TokenKind::Comma)
                         .is_some()
                     {
-                        align.push(self.expect_value());
+                        align.push(self.expect_value()?);
                     }
 
-                    self.expect(TokenKind::RightParen);
+                    self.expect(TokenKind::RightParen)?;
                 }
 
                 // aspect_ratio ( 1 : 4 )
                 "aspect_ratio" => {
-                    self.expect(TokenKind::LeftParen);
+                    self.expect(TokenKind::LeftParen)?;
 
-                    let a = self.expect_value();
+                    let a = self.expect_value()?;
 
-                    self.expect(TokenKind::Colon);
+                    self.expect(TokenKind::Colon)?;
 
-                    let b = self.expect_value();
+                    let b = self.expect_value()?;
 
-                    self.expect(TokenKind::RightParen);
+                    self.expect(TokenKind::RightParen)?;
 
                     aspect_ratio = Some((a, b));
                 }
@@ -351,8 +372,8 @@ impl Tokens {
                             .next_if(|token| token.kind == TokenKind::LeftParen)
                             .is_some()
                         {
-                            let value = self.expect_value();
-                            self.expect(TokenKind::RightParen);
+                            let value = self.expect_value()?;
+                            self.expect(TokenKind::RightParen)?;
                             FitContents::Only(value)
                         } else {
                             FitContents::Both
@@ -362,48 +383,53 @@ impl Tokens {
 
                 // max_width ( 50% )
                 "max_width" => {
-                    self.expect(TokenKind::LeftParen);
+                    self.expect(TokenKind::LeftParen)?;
 
-                    let value = self.expect_value();
+                    let value = self.expect_value()?;
 
-                    self.expect(TokenKind::Percent);
-                    self.expect(TokenKind::RightParen);
+                    self.expect(TokenKind::Percent)?;
+                    self.expect(TokenKind::RightParen)?;
 
                     max_width = Some(value);
                 }
 
                 // scroll ( vertical )
                 "scroll" => {
-                    self.expect(TokenKind::LeftParen);
+                    self.expect(TokenKind::LeftParen)?;
 
-                    let value = self.expect_value();
+                    let value = self.expect_value()?;
 
-                    self.expect(TokenKind::RightParen);
+                    self.expect(TokenKind::RightParen)?;
 
                     scroll = Some(value);
                 }
 
                 // style (pill, .danger)
                 "style" => {
-                    self.expect(TokenKind::LeftParen);
+                    self.expect(TokenKind::LeftParen)?;
 
-                    style.push(self.expect_value());
+                    style.push(self.expect_value()?);
                     while self
                         .tokens
                         .next_if(|token| token.kind == TokenKind::Comma)
                         .is_some()
                     {
-                        style.push(self.expect_value());
+                        style.push(self.expect_value()?);
                     }
 
-                    self.expect(TokenKind::RightParen);
+                    self.expect(TokenKind::RightParen)?;
                 }
 
-                _ => todo!("unknown header word"),
+                other => {
+                    self.problems.push(Problem {
+                        error: ErrorKind::UnknownHeaderWord(other.to_string()),
+                        start,
+                    });
+                }
             }
         }
 
-        Header {
+        Ok(Header {
             kind,
             share,
             align,
@@ -412,10 +438,18 @@ impl Tokens {
             max_width,
             scroll,
             style,
-        }
+        })
     }
 
-    fn expect_path(&mut self) -> Path {
+    fn next_start(&mut self) -> usize {
+        let Some(token) = self.tokens.peek() else {
+            return 0;
+        };
+
+        token.start
+    }
+
+    fn expect_path(&mut self) -> Result<Path, Problem> {
         let mut folders = Vec::new();
 
         let mut style = None;
@@ -425,53 +459,83 @@ impl Tokens {
             .next_if(|token| token.kind == TokenKind::Slash)
             .is_some()
         {
-            folders.push(self.expect_name());
+            folders.push(self.expect_name()?);
         }
 
-        self.expect(TokenKind::Dot);
-        let file = self.expect_name();
+        self.expect(TokenKind::Dot)?;
+        let file = self.expect_name()?;
 
         if self
             .tokens
             .next_if(|token| token.kind == TokenKind::Dot)
             .is_some()
         {
-            style = Some(self.expect_name());
+            style = Some(self.expect_name()?);
         }
 
-        Path {
+        Ok(Path {
             folders,
             file,
             style,
-        }
+        })
     }
 
-    fn expect_box(&mut self, name: String) -> BoxNode {
-        let header = self.expect_header();
+    fn expect_box(&mut self, name: String) -> Result<BoxNode, Problem> {
+        let header = self.expect_header()?;
 
-        self.expect(TokenKind::LeftBracket);
+        self.expect(TokenKind::LeftBracket)?;
 
-        let (settings, children) = self.expect_inside();
+        let (settings, children) = self.expect_inside()?;
 
-        self.expect(TokenKind::RightBracket);
+        self.expect(TokenKind::RightBracket)?;
 
-        BoxNode {
+        Ok(BoxNode {
             name,
             header,
             settings,
             children,
-        }
+        })
     }
 }
 
-/// Turns a list of tokens into a box node
-pub fn parse(tokens: Vec<Token>) -> BoxNode {
+/// The possible errors that the parser can hit
+#[derive(Debug, PartialEq)]
+pub enum ErrorKind {
+    /// An unknown header words
+    UnknownHeaderWord(String),
+    /// An unexpected token
+    UnexpectedToken {
+        /// What token is expected
+        expected: TokenKind,
+        /// What token got found
+        found: Option<TokenKind>,
+    },
+    /// When something expects a name but didn't get one
+    ExpectedName(Option<TokenKind>),
+    /// When something expects a value but didn't get one
+    ExpectedValue(Option<TokenKind>),
+}
+
+/// A single error
+#[derive(Debug, PartialEq)]
+pub struct Problem {
+    /// The error itself
+    error: ErrorKind,
+    /// The character it starts at
+    start: usize,
+}
+
+/// A fully parsed box
+
+/// Turns a list of tokens into an adl box node
+pub fn parse(tokens: Vec<Token>) -> Result<BoxNode, Problem> {
     let mut tokens = Tokens {
         tokens: tokens.into_iter().peekable(),
+        problems: Vec::new(),
     };
 
-    let name = tokens.expect_name();
-    tokens.expect(TokenKind::Colon);
+    let name = tokens.expect_name()?;
+    tokens.expect(TokenKind::Colon)?;
 
     tokens.expect_box(name)
 }
@@ -485,7 +549,7 @@ mod tests {
     #[test]
     fn parse_parses_basic_tokens() {
         assert_eq!(
-            parse(tokenize("hi: box []").tokens),
+            parse(tokenize("hi: box []").tokens).unwrap(),
             BoxNode {
                 name: "hi".to_string(),
                 header: Header {
@@ -516,7 +580,8 @@ mod tests {
         ]"#,
             )
             .tokens,
-        );
+        )
+        .unwrap();
 
         assert_eq!(parsed.settings.len(), 4);
         assert_eq!(parsed.settings[1].value, Value::Number(14.0));
@@ -540,12 +605,12 @@ mod tests {
         ];
 
         for input in inputs {
-            parse(tokenize(input).tokens);
+            parse(tokenize(input).tokens).unwrap();
         }
     }
 
     #[test]
     fn inserts_and_tokens_parse() {
-        parse(tokenize("h: box [text: $colors.m , alt_text: {a}]").tokens);
+        parse(tokenize("h: box [text: $colors.m , alt_text: {a}]").tokens).unwrap();
     }
 }

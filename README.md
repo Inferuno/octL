@@ -4,7 +4,7 @@ An operating system made from scratch in Rust, for developers.
 
 Everything in octL is a box, so you can drag the chat out of an app and put it next to your code.
 
-**Status:** Nothing in octL exists yet. I'm working on [ADL and ADLS](design/README.md), its design language, before starting the kernel. I'm currently building the parser.
+**Status:** *In statu nascendi*, "in the state of being born." Nothing in octL exists yet. I'm working on [ADL and ADLS](design/README.md), its design language, before starting the kernel. ADL's tokenizer works, and its parser is almost done.
 
 ## Folders
 

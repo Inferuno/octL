@@ -116,7 +116,7 @@ pub enum Value {
 #[derive(Debug, PartialEq)]
 pub enum Child {
     /// A box in the file
-    Box(BoxNode),
+    Box(Box<BoxNode>),
     /// A box in another file, like `.chat`
     Path(Path),
 }
@@ -192,7 +192,7 @@ impl Tokens {
                     ..
                 }) if match_kind(word).is_some()
             ) {
-                children.push(Child::Box(self.expect_box(name)));
+                children.push(Child::Box(Box::new(self.expect_box(name))));
             } else {
                 settings.push(self.expect_setting(name));
             }
@@ -405,7 +405,7 @@ impl Tokens {
 
         Header {
             kind,
-            share: share,
+            share,
             align,
             aspect_ratio,
             fit_contents,

@@ -129,7 +129,7 @@ pub fn tokenize(input: &str) -> Tokenized {
     }
 
     if !tokens.is_empty() {
-        while let Some(_) = chars.next_if(|(_, letter)| *letter != '\n') {}
+        while chars.next_if(|(_, letter)| *letter != '\n').is_some() {}
     }
 
     while let Some((index, char)) = chars.next() {
@@ -194,7 +194,7 @@ pub fn tokenize(input: &str) -> Tokenized {
                         }
                         TokenKind::DocComment(words.trim().to_string())
                     } else {
-                        while let Some(_) = chars.next_if(|(_, letter)| *letter != '\n') {}
+                        while chars.next_if(|(_, letter)| *letter != '\n').is_some() {}
                         continue;
                     }
                 } else {
@@ -250,7 +250,7 @@ pub fn tokenize(input: &str) -> Tokenized {
     }
 
     Tokenized {
-        tokens: tokens,
+        tokens,
         errors: problems,
     }
 }

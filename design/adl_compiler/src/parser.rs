@@ -546,9 +546,9 @@ pub enum ErrorKind {
 #[derive(Debug, PartialEq)]
 pub struct Problem {
     /// The error itself
-    error: ErrorKind,
+    pub error: ErrorKind,
     /// The character it starts at
-    start: usize,
+    pub start: usize,
 }
 
 /// A fully parsed box

@@ -1,3 +1,4 @@
+use adl_compiler::error::{FileError, handle_error};
 use adl_compiler::parser::File;
 use minifb::{Key, Window, WindowOptions};
 
@@ -18,7 +19,7 @@ pub fn run() {
     let mut buffer: Vec<u32> = vec![0xFFFFFF; WIDTH * HEIGHT];
 
     if let Ok(text) = std::fs::read_to_string(&path) {
-        match check_file(&text) {
+        match check_file(&text, &path) {
             None => return,
             _ => {}
         }
@@ -41,7 +42,7 @@ pub fn run() {
     while window.is_open() && !window.is_key_down(Key::Escape) {
         if let Ok(text) = std::fs::read_to_string(&path) {
             if text != last_text {
-                match check_file(&text) {
+                match check_file(&text, &path) {
                     Some(File::BoxNode(node)) => {
                         buffer.fill(0xFFFFFF);
                         crate::drawer::draw_box(&mut buffer, WIDTH, HEIGHT, node.settings);
@@ -86,12 +87,14 @@ fn find_path() -> std::io::Result<std::path::PathBuf> {
     }
 }
 
-fn check_file(text: &str) -> Option<File> {
+fn check_file(text: &str, path: &std::path::PathBuf) -> Option<File> {
     let mut did_error = false;
 
     let tokenized = adl_compiler::tokenizer::tokenize(&text);
-    for error in &tokenized.errors {
-        println!("{error:?}");
+    for error in tokenized.errors {
+        let (message, line) = handle_error(FileError::Tokenizer(error), text);
+
+        prettify_error(message, line, path, text);
         did_error = true;
     }
 
@@ -104,8 +107,31 @@ fn check_file(text: &str) -> Option<File> {
             Some(file)
         }
         Err(problem) => {
-            println!("{problem:?}");
+            let (message, line) = handle_error(FileError::Parser(problem), text);
+
+            prettify_error(message, line, path, text);
+
             None
         }
     }
+}
+
+fn prettify_error(message: String, line: usize, path: &std::path::PathBuf, text: &str) {
+    eprintln!(
+        "\x1b[1;31merror\x1b[0m: \x1b[1m{message}\x1b[0m\n   \x1b[1;36m-->\x1b[0m {}:{line}",
+        path.display()
+    );
+
+    // In this, the above is less lines because lines count down from the top
+    if let Some(above) = line.checked_sub(2) {
+        let line_ago = text.lines().nth(above).unwrap_or("");
+
+        eprintln!("\x1b[1;36m{} |\x1b[0m {}", above + 1, line_ago);
+    }
+
+    eprintln!(
+        "\x1b[1;36m{} |\x1b[0m {}\n",
+        line,
+        text.lines().nth(line - 1).unwrap_or("")
+    )
 }

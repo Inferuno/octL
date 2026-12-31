@@ -1,5 +1,5 @@
 # ADL syntax reference sheet
-This file contains all syntax for ADL and ADLS 1.0
+This file contains syntax for ADL and ADLS
 
 ## Rules
 - ADL is case-sensitive
@@ -29,8 +29,6 @@ assets/
 The smallest app you can make is one file, `hi_app.adl`:
 
 ```adl
-ADL 1.0
-
 hi_app [
     hi: box [ text: "hi" ],
 ]
@@ -56,8 +54,6 @@ home: row [
 An ADLS file holds one or more styles, and goes in `styles/`:
 
 ```adls
-ADLS 1.0
-
 danger [
     text_color: #c92f2f,
 ]

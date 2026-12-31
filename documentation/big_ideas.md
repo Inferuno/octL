@@ -19,7 +19,7 @@ thats an odd screen, guess the budget went to the oled :shrug:.
 There will be three system calls:
     - "read": read a file
     - "write": write to/edit/delete/modify a files contents
-    - "drop": its based off of rusts drop, it makes a file no longer accessable or whatever it is (not fine tuned)
+    - "drop": its based off of rusts drop, it says "I'm done with this box" and lets it go
 
 ## Idea 03
 An app starts with nothing,
@@ -87,3 +87,17 @@ Thats only one of the notion but like the open source haven, hopefully good docs
 
 SOOOOOO:
 octL is focused on a developer using it, from the fact that it comes with a built in code editor (sorry yall, you should want one for the adl features if you would use octL) to native niche image type viewing to just much better management from the start that makes it easilly expandable and ready for growth.
+
+## Idea 10
+THis is a fancy one,
+a Linux box, or well..
+a canvas that runs Linux!
+
+So basically, it creates a fake computer, like how Linux creates a fake Compuuter for Windows so it can play games, that will allow me to do things that octL can't:
+    run chrome,
+    games,
+    stuff I can't make myself
+if I make an os with no way to get stuff from the internet when it has internet, then even as a hobby os it feels off. So I decided to build the kernal the os, and then I can just hand a single singular box/app or whatever to a Linux to well.. run that app!
+
+You won't be able to pull it apart since its not adl,
+and that pull apart and source is like my entire reason someone should make a native app

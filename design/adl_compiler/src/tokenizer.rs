@@ -3,6 +3,9 @@
 /// Every token that an ADL file can have
 #[derive(Debug, PartialEq)]
 pub enum TokenKind {
+    /// The end of a file
+    EndOfFile,
+
     // Multi char tokens
     /// Words without quotes, like `hi` or `box`
     Name(String),
@@ -203,6 +206,11 @@ pub fn tokenize(input: &str) -> Tokenized {
         });
     }
 
+    tokens.push(Token {
+        kind: TokenKind::EndOfFile,
+        start: input.trim_end().len(),
+    });
+
     Tokenized {
         tokens,
         errors: problems,
@@ -231,7 +239,8 @@ mod tests {
                 Colon,
                 Name("box".to_string()),
                 LeftBracket,
-                RightBracket
+                RightBracket,
+                EndOfFile
             ]
         )
     }
@@ -243,7 +252,8 @@ mod tests {
             vec![
                 Name("text".to_string()),
                 Colon,
-                Text("Hello there".to_string())
+                Text("Hello there".to_string()),
+                EndOfFile
             ]
         )
     }
@@ -252,13 +262,16 @@ mod tests {
     fn doc_comments_are_stored_comments_are_not() {
         assert_eq!(
             kinds("/// aaa\n// gone"),
-            vec![DocComment("aaa".to_string())]
+            vec![DocComment("aaa".to_string()), EndOfFile]
         )
     }
 
     #[test]
     fn slash_is_seperate_from_comments() {
-        assert_eq!(kinds("/cute"), vec![Slash, Name("cute".to_string())])
+        assert_eq!(
+            kinds("/cute"),
+            vec![Slash, Name("cute".to_string()), EndOfFile]
+        )
     }
 
     #[test]
@@ -279,6 +292,7 @@ mod tests {
                 Dollar,
                 Name("cream".to_string()),
                 Percent,
+                EndOfFile
             ]
         );
     }
@@ -295,33 +309,39 @@ mod tests {
     fn text_keeps_slashes() {
         assert_eq!(
             kinds("\"https://google.com\""),
-            vec![Text("https://google.com".to_string())]
+            vec![Text("https://google.com".to_string()), EndOfFile]
         );
     }
 
     #[test]
-    fn an_empty_file_has_no_tokens() {
-        assert_eq!(kinds(""), vec![]);
+    fn an_empty_file_has_just_eof_token() {
+        assert_eq!(kinds(""), vec![EndOfFile]);
     }
 
     #[test]
     fn a_number_is_a_number_token() {
-        assert_eq!(kinds("3"), vec![Number(3.0)]);
+        assert_eq!(kinds("3"), vec![Number(3.0), EndOfFile]);
     }
 
     #[test]
     fn a_decimal_is_a_number_token() {
-        assert_eq!(kinds("3.4"), vec![Number(3.4)]);
+        assert_eq!(kinds("3.4"), vec![Number(3.4), EndOfFile]);
     }
 
     #[test]
     fn multiple_dots_are_seperated() {
-        assert_eq!(kinds("3.4.2"), vec![Number(3.4), Dot, Number(2.0)]);
+        assert_eq!(
+            kinds("3.4.2"),
+            vec![Number(3.4), Dot, Number(2.0), EndOfFile]
+        );
     }
 
     #[test]
     fn a_hex_turns_to_a_color() {
-        assert_eq!(kinds("#ffffff"), vec![Color("ffffff".to_string())]);
+        assert_eq!(
+            kinds("#ffffff"),
+            vec![Color("ffffff".to_string()), EndOfFile]
+        );
     }
 
     #[test]

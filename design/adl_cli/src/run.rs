@@ -17,6 +17,13 @@ pub fn run() {
 
     let mut buffer: Vec<u32> = vec![0xFFFFFF; WIDTH * HEIGHT];
 
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        match check_file(&text) {
+            None => return,
+            _ => {}
+        }
+    }
+
     let mut window = Window::new(
         "Test - ESC to exit",
         WIDTH,
@@ -34,38 +41,23 @@ pub fn run() {
     while window.is_open() && !window.is_key_down(Key::Escape) {
         if let Ok(text) = std::fs::read_to_string(&path) {
             if text != last_text {
-                let mut did_error = false;
-
-                let tokenized = adl_compiler::tokenizer::tokenize(&text);
-                for error in tokenized.errors {
-                    println!("{error:?}");
-                    did_error = true;
-                }
-
-                let parsed = adl_compiler::parser::parse(tokenized.tokens);
-
-                match parsed {
-                    Ok(File::BoxNode(node)) => {
+                match check_file(&text) {
+                    Some(File::BoxNode(node)) => {
                         buffer.fill(0xFFFFFF);
                         crate::drawer::draw_box(&mut buffer, WIDTH, HEIGHT, node.settings);
                     }
 
-                    Ok(File::App(app)) => {
+                    Some(File::App(app)) => {
                         buffer.fill(0xFFFFFF);
                         crate::drawer::draw_box(&mut buffer, WIDTH, HEIGHT, app.settings);
                     }
 
-                    Err(problem) => {
-                        println!("{problem:?}");
-                        did_error = true;
+                    None => {
+                        draw_rect(&mut buffer, WIDTH, 0, 0, WIDTH, 4, 0xFF0000);
+                        draw_rect(&mut buffer, WIDTH, 0, 0, 4, HEIGHT, 0xFF0000);
+                        draw_rect(&mut buffer, WIDTH, 0, HEIGHT - 4, WIDTH, 4, 0xFF0000);
+                        draw_rect(&mut buffer, WIDTH, WIDTH - 4, 0, 4, HEIGHT, 0xFF0000);
                     }
-                }
-
-                if did_error {
-                    draw_rect(&mut buffer, WIDTH, 0, 0, WIDTH, 4, 0xFF0000);
-                    draw_rect(&mut buffer, WIDTH, 0, 0, 4, HEIGHT, 0xFF0000);
-                    draw_rect(&mut buffer, WIDTH, 0, HEIGHT - 4, WIDTH, 4, 0xFF0000);
-                    draw_rect(&mut buffer, WIDTH, WIDTH - 4, 0, 4, HEIGHT, 0xFF0000);
                 }
 
                 last_text = text;
@@ -91,5 +83,29 @@ fn find_path() -> std::io::Result<std::path::PathBuf> {
         1 => Ok(findings.remove(0)),
         0 => Err(std::io::Error::other("could not find a .adl file in adl/")),
         _ => Err(std::io::Error::other("found 2 .adl files in adl/")),
+    }
+}
+
+fn check_file(text: &str) -> Option<File> {
+    let mut did_error = false;
+
+    let tokenized = adl_compiler::tokenizer::tokenize(&text);
+    for error in &tokenized.errors {
+        println!("{error:?}");
+        did_error = true;
+    }
+
+    match adl_compiler::parser::parse(tokenized.tokens) {
+        Ok(file) => {
+            if did_error {
+                return None;
+            }
+
+            Some(file)
+        }
+        Err(problem) => {
+            println!("{problem:?}");
+            None
+        }
     }
 }

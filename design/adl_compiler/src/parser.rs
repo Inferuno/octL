@@ -568,11 +568,18 @@ pub fn parse(mut tokens: Vec<Token>) -> Result<File, Problem> {
         .next_if(|token| token.kind == TokenKind::Colon)
         .is_some()
     {
-        return Ok(File::BoxNode(tokens.expect_box(name)?));
+        let node = tokens.expect_box(name)?;
+
+        tokens.expect(TokenKind::EndOfFile)?;
+
+        return Ok(File::BoxNode(node));
     } else {
         tokens.expect(TokenKind::LeftBracket)?;
 
         let (settings, children) = tokens.expect_inside()?;
+
+        tokens.expect(TokenKind::RightBracket)?;
+        tokens.expect(TokenKind::EndOfFile)?;
 
         Ok(File::App(App {
             name,
@@ -658,5 +665,10 @@ mod tests {
     #[test]
     fn inserts_and_tokens_parse() {
         parse(tokenize("h: box [text: $colors.m , alt_text: {a}]").tokens).unwrap();
+    }
+
+    #[test]
+    fn app_needs_its_last_bracket() {
+        assert!(parse(tokenize("hi_app [").tokens).is_err());
     }
 }

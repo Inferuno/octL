@@ -11,16 +11,16 @@ fn main() {
 
     match command.nth(1).as_deref() {
         Some("help") | None => println!("help"),
-        Some("run") => run::run(command.next().expect("no file was given")),
+        Some("run") => run::run(),
         Some("new") => match command.next() {
             Some(name) => {
                 if let Err(error) = new::new(&name) {
-                    println!("Couldn't make {name}: {error}")
+                    eprintln!("\x1b[31mcouldn't make {name}\x1b[0m: {error}")
                 }
             }
-            None => println!("Missing a name. Try `adl new hi_app`"),
+            None => eprintln!("\x1b[31mMissing a name.\x1b[0m Try `adl new hi_app`"),
         },
 
-        Some(other) => println!("unknown command, {other}"),
+        Some(other) => eprintln!("\x1b[31munknown command\x1b[0m, {other}"),
     };
 }

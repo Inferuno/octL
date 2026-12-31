@@ -6,7 +6,15 @@ use crate::drawer::draw_rect;
 const WIDTH: usize = 640;
 const HEIGHT: usize = 320;
 
-pub fn run(path: String) {
+pub fn run() {
+    let path = match find_path() {
+        Ok(path) => path,
+        Err(error) => {
+            eprintln!("\x1b[31mcouldn't run the app\x1b[0m: {error}");
+            return;
+        }
+    };
+
     let mut buffer: Vec<u32> = vec![0xFFFFFF; WIDTH * HEIGHT];
 
     let mut window = Window::new(
@@ -39,11 +47,12 @@ pub fn run(path: String) {
                 match parsed {
                     Ok(File::BoxNode(node)) => {
                         buffer.fill(0xFFFFFF);
-                        crate::drawer::draw_box(&mut buffer, WIDTH, HEIGHT, node);
+                        crate::drawer::draw_box(&mut buffer, WIDTH, HEIGHT, node.settings);
                     }
 
-                    Ok(File::App(_)) => {
+                    Ok(File::App(app)) => {
                         buffer.fill(0xFFFFFF);
+                        crate::drawer::draw_box(&mut buffer, WIDTH, HEIGHT, app.settings);
                     }
 
                     Err(problem) => {
@@ -64,5 +73,23 @@ pub fn run(path: String) {
         };
 
         window.update_with_buffer(&buffer, WIDTH, HEIGHT).unwrap();
+    }
+}
+
+fn find_path() -> std::io::Result<std::path::PathBuf> {
+    let mut findings = Vec::new();
+
+    for entry in std::fs::read_dir("adl")? {
+        let path = entry?.path();
+
+        if path.extension().is_some_and(|word| word == "adl") {
+            findings.push(path);
+        }
+    }
+
+    match findings.len() {
+        1 => Ok(findings.remove(0)),
+        0 => Err(std::io::Error::other("could not find a .adl file in adl/")),
+        _ => Err(std::io::Error::other("found 2 .adl files in adl/")),
     }
 }

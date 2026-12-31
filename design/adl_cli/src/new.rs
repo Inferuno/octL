@@ -48,8 +48,13 @@ reskinnable = true
 "#;
 
 pub fn new(name: &str) -> std::io::Result<()> {
+    if name.contains("/") {
+        eprintln!("\x1b[31mcouldn't create `{name}`\x1b[0m: A name can't have a / in it");
+        return Ok(());
+    }
+
     if std::path::Path::new(name).exists() {
-        println!("`{name}` already exists.");
+        println!("\x1b[31m couldn't create `{name}`\x1b[0m: `{name}` already exists.");
         return Ok(());
     }
 

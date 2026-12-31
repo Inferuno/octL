@@ -92,9 +92,16 @@ fn check_file(text: &str, path: &std::path::PathBuf) -> Option<File> {
 
     let tokenized = adl_compiler::tokenizer::tokenize(&text);
     for error in tokenized.errors {
-        let (message, line) = handle_error(FileError::Tokenizer(error), text);
+        let handled = handle_error(FileError::Tokenizer(error), text);
 
-        prettify_error(message, line, path, text);
+        prettify_error(
+            handled.message,
+            handled.line,
+            handled.column,
+            handled.length,
+            path,
+            text,
+        );
         did_error = true;
     }
 
@@ -107,16 +114,30 @@ fn check_file(text: &str, path: &std::path::PathBuf) -> Option<File> {
             Some(file)
         }
         Err(problem) => {
-            let (message, line) = handle_error(FileError::Parser(problem), text);
+            let handled = handle_error(FileError::Parser(problem), text);
 
-            prettify_error(message, line, path, text);
+            prettify_error(
+                handled.message,
+                handled.line,
+                handled.column,
+                handled.length,
+                path,
+                text,
+            );
 
             None
         }
     }
 }
 
-fn prettify_error(message: String, line: usize, path: &std::path::PathBuf, text: &str) {
+fn prettify_error(
+    message: String,
+    line: usize,
+    column: usize,
+    length: usize,
+    path: &std::path::PathBuf,
+    text: &str,
+) {
     eprintln!(
         "\x1b[1;31merror\x1b[0m: \x1b[1m{message}\x1b[0m\n   \x1b[1;36m-->\x1b[0m {}:{line}",
         path.display()
@@ -130,8 +151,15 @@ fn prettify_error(message: String, line: usize, path: &std::path::PathBuf, text:
     }
 
     eprintln!(
-        "\x1b[1;36m{} |\x1b[0m {}\n",
+        "\x1b[1;36m{} |\x1b[0m {}",
         line,
         text.lines().nth(line - 1).unwrap_or("")
+    );
+
+    eprintln!(
+        "\x1b[1;36m{} |\x1b[0m {}{}\n",
+        " ".repeat(line.to_string().len()),
+        " ".repeat(column),
+        "^".repeat(length),
     )
 }

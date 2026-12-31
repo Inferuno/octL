@@ -9,6 +9,15 @@ fn find_line(text: &str, start: usize) -> usize {
     text[..start].matches("\n").count() + 1
 }
 
+fn find_column(text: &str, start: usize) -> usize {
+    text[..start]
+        .rsplit('\n')
+        .next()
+        .unwrap_or("")
+        .chars()
+        .count()
+}
+
 /// The errors that a file can have
 #[derive(Debug, PartialEq)]
 pub enum FileError {
@@ -18,57 +27,85 @@ pub enum FileError {
     Parser(parser::Problem),
 }
 
+/// Where and what an error message is
+pub struct ErrorMessage {
+    /// The error message
+    pub message: String,
+    /// The error's line
+    pub line: usize,
+    /// The error's column
+    pub column: usize,
+    /// The token/words length
+    pub length: usize,
+}
+
 /// Gets the text and error type and handles it into a formatted error
-pub fn handle_error(error: FileError, text: &str) -> (String, usize) {
+pub fn handle_error(error: FileError, text: &str) -> ErrorMessage {
     match error {
         FileError::Parser(problem) => {
             let start = problem.start;
             let line = find_line(text, start);
+            let column = find_column(text, start);
 
-            let message = match problem.error {
-                parser::ErrorKind::ExpectedName(found) => {
+            let (message, length) = match problem.error {
+                parser::ErrorKind::ExpectedName(found) => (
                     format!(
                         "expected a name, but found: {}",
                         prettify(found.as_ref().unwrap_or(&TokenKind::EndOfFile))
-                    )
-                }
+                    ),
+                    find_length(found.as_ref().unwrap_or(&TokenKind::EndOfFile)),
+                ),
 
-                parser::ErrorKind::ExpectedValue(found) => {
+                parser::ErrorKind::ExpectedValue(found) => (
                     format!(
                         "expected a value, but found: {}",
                         prettify(found.as_ref().unwrap_or(&TokenKind::EndOfFile))
-                    )
-                }
+                    ),
+                    find_length(found.as_ref().unwrap_or(&TokenKind::EndOfFile)),
+                ),
 
-                parser::ErrorKind::UnexpectedToken { expected, found } => {
+                parser::ErrorKind::UnexpectedToken { expected, found } => (
                     format!(
                         "expected {}, but found: {}",
                         prettify(&expected),
                         prettify(found.as_ref().unwrap_or(&TokenKind::EndOfFile))
-                    )
-                }
+                    ),
+                    find_length(found.as_ref().unwrap_or(&TokenKind::EndOfFile)),
+                ),
 
-                parser::ErrorKind::UnknownBoxKind(found) => {
-                    format!("expected a box kind, but found: `{found}`")
-                }
+                parser::ErrorKind::UnknownBoxKind(found) => (
+                    format!("expected a box kind, but found: `{found}`"),
+                    found.len(),
+                ),
 
                 parser::ErrorKind::UnknownHeaderWord(found) => {
-                    format!("`{found}` can't go in a header")
+                    (format!("`{found}` can't go in a header"), found.len())
                 }
             };
 
-            (message, line)
+            ErrorMessage {
+                message,
+                line,
+                column,
+                length,
+            }
         }
         FileError::Tokenizer(error) => {
             let start = error.start;
             let line = find_line(text, start);
+            let column = find_column(text, start);
 
             let message = match error.kind {
                 tokenizer::ErrorKind::UnclosedString => "expected a closing `\"`".to_string(),
                 tokenizer::ErrorKind::UnknownCharacter(ch) => format!("unknown character: `{ch}`"),
             };
 
-            (message, line)
+            ErrorMessage {
+                message,
+                line,
+                column,
+                length: 1,
+            }
         }
     }
 }
@@ -96,6 +133,29 @@ fn prettify(token: &TokenKind) -> String {
     }
 }
 
+fn find_length(token: &TokenKind) -> usize {
+    match token {
+        TokenKind::EndOfFile => 1,
+        TokenKind::Colon => 1,
+        TokenKind::Color(found) => found.len() + 1,
+        TokenKind::Comma => 1,
+        TokenKind::DocComment(com) => 3 + com.len(),
+        TokenKind::Dollar => 1,
+        TokenKind::Dot => 1,
+        TokenKind::LeftBrace => 1,
+        TokenKind::LeftBracket => 1,
+        TokenKind::LeftParen => 1,
+        TokenKind::Name(string) => string.len(),
+        TokenKind::Number(num) => num.to_string().len(),
+        TokenKind::Percent => 1,
+        TokenKind::RightBrace => 1,
+        TokenKind::RightBracket => 1,
+        TokenKind::RightParen => 1,
+        TokenKind::Slash => 1,
+        TokenKind::Text(text) => 2 + text.len(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,5 +165,12 @@ mod tests {
         assert_eq!(find_line("hi:", 3), 1);
         assert_eq!(find_line("hi: box [\n   ", 13), 2);
         assert_eq!(find_line("hi: box [\n   text: 5,\n", 22), 3);
+    }
+
+    #[test]
+    fn find_column_finds_the_correct_column() {
+        assert_eq!(find_column("hi:", 3), 3);
+        assert_eq!(find_column("hi: box [\n   ", 13), 3);
+        assert_eq!(find_column("hi: box [\n   text: 5,\n", 22), 0);
     }
 }

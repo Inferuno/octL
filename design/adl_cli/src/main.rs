@@ -1,3 +1,7 @@
+//!The adl command
+
+#![warn(missing_docs)]
+
 mod drawer;
 mod run;
 
@@ -6,7 +10,7 @@ fn main() {
 
     match command.nth(1).as_deref() {
         Some("help") | None => println!("help"),
-        Some("run") => println!("run"),
+        Some("run") => run::run(std::env::args().nth(2).expect("no file was given")),
         Some("new") => println!("new"),
         Some(other) => println!("unknown command, {other}"),
     };

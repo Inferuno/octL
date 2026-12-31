@@ -6,11 +6,19 @@ mod drawer;
 mod new;
 mod run;
 
+const HELP_MESSAGE: &str = "ADL's app manager, helps you create and run ADL apps.
+
+\x1b[32mCommands:\x1b[0m
+    adl new <name>     Creates a new ADL app
+    adl run            Runs the ADL app and opens it in a new window
+    adl help           Shows this message (doofus)
+";
+
 fn main() {
     let mut command = std::env::args();
 
     match command.nth(1).as_deref() {
-        Some("help") | None => println!("help"),
+        Some("help") | None => println!("{HELP_MESSAGE}"),
         Some("run") => run::run(),
         Some("new") => match command.next() {
             Some(name) => {

@@ -48,13 +48,15 @@ reskinnable = true
 "#;
 
 pub fn new(name: &str) -> std::io::Result<()> {
+    println!("creating app: {name}.");
+
     if name.contains("/") {
         eprintln!("\x1b[31mcouldn't create `{name}`\x1b[0m: A name can't have a / in it");
         return Ok(());
     }
 
     if std::path::Path::new(name).exists() {
-        println!("\x1b[31m couldn't create `{name}`\x1b[0m: `{name}` already exists.");
+        println!("\x1b[31mcouldn't create `{name}`\x1b[0m: `{name}` already exists.");
         return Ok(());
     }
 
@@ -72,6 +74,10 @@ pub fn new(name: &str) -> std::io::Result<()> {
         format!("./{name}/adl/assets/explanation.txt"),
         ASSETS_EXPLAN,
     )?;
+
+    println!(
+        "\x1b[32msuccessfully created app {name}!\x1b[0m Please read the adl.toml in {name}/adl/.\n\nTo run use these commands:\ncd {name}\nadl run"
+    );
 
     Ok(())
 }

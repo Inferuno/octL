@@ -157,6 +157,7 @@ fn match_kind(word: &str) -> Option<Kind> {
 
 struct Tokens {
     tokens: Peekable<IntoIter<Token>>,
+    problems: Vec<Problem>,
 }
 
 impl Tokens {
@@ -202,39 +203,52 @@ impl Tokens {
                 ..
             })
         ) {
-            if matches!(
-                self.tokens.peek(),
-                Some(Token {
-                    kind: TokenKind::Dot,
-                    ..
-                })
-            ) {
-                children.push(Child::Path(self.expect_path()?));
-
-                self.tokens.next_if(|token| token.kind == TokenKind::Comma);
-
-                continue;
+            if let Err(problem) = self.expect_item(&mut children, &mut settings) {
+                self.problems.push(problem);
+                self.skip_to_next();
             }
-
-            let name = self.expect_name()?;
-            self.expect(TokenKind::Colon)?;
-
-            if matches!(
-                self.tokens.peek(),
-                Some(Token {
-                    kind: TokenKind::Name(word),
-                    ..
-                }) if match_kind(word).is_some()
-            ) {
-                children.push(Child::Box(Box::new(self.expect_box(name)?)));
-            } else {
-                settings.push(self.expect_setting(name)?);
-            }
-
-            self.tokens.next_if(|token| token.kind == TokenKind::Comma);
         }
 
         Ok((settings, children))
+    }
+
+    fn expect_item(
+        &mut self,
+        children: &mut Vec<Child>,
+        settings: &mut Vec<Setting>,
+    ) -> Result<(), Problem> {
+        if matches!(
+            self.tokens.peek(),
+            Some(Token {
+                kind: TokenKind::Dot,
+                ..
+            })
+        ) {
+            children.push(Child::Path(self.expect_path()?));
+
+            self.tokens.next_if(|token| token.kind == TokenKind::Comma);
+
+            return Ok(());
+        }
+
+        let name = self.expect_name()?;
+        self.expect(TokenKind::Colon)?;
+
+        if matches!(
+            self.tokens.peek(),
+            Some(Token {
+                kind: TokenKind::Name(word),
+                ..
+            }) if match_kind(word).is_some()
+        ) {
+            children.push(Child::Box(Box::new(self.expect_box(name)?)));
+        } else {
+            settings.push(self.expect_setting(name)?);
+        }
+
+        self.tokens.next_if(|token| token.kind == TokenKind::Comma);
+
+        return Ok(());
     }
 
     fn expect_setting(&mut self, name: String) -> Result<Setting, Problem> {
@@ -520,6 +534,35 @@ impl Tokens {
             children,
         })
     }
+
+    fn skip_to_next(&mut self) {
+        let mut depth: usize = 0;
+
+        while let Some(token) = self.tokens.peek() {
+            if token.kind == TokenKind::Comma && depth == 0 {
+                self.tokens.next();
+                break;
+            }
+
+            if token.kind == TokenKind::RightBracket && depth == 0 {
+                break;
+            }
+
+            if token.kind == TokenKind::EndOfFile {
+                break;
+            }
+
+            if token.kind == TokenKind::LeftBracket {
+                depth += 1;
+            }
+
+            if token.kind == TokenKind::RightBracket {
+                depth -= 1;
+            }
+
+            self.tokens.next();
+        }
+    }
 }
 
 /// The possible errors that the parser can hit
@@ -554,13 +597,25 @@ pub struct Problem {
 /// A fully parsed box
 
 /// Turns a list of tokens into an adl box node
-pub fn parse(mut tokens: Vec<Token>) -> Result<File, Problem> {
+pub fn parse(mut tokens: Vec<Token>) -> Result<File, Vec<Problem>> {
     tokens.retain(|token| !matches!(token.kind, TokenKind::DocComment(_)));
 
     let mut tokens = Tokens {
         tokens: tokens.into_iter().peekable(),
+        problems: Vec::new(),
     };
 
+    match parse_file(&mut tokens) {
+        Ok(file) if tokens.problems.is_empty() => Ok(file),
+        Ok(_) => Err(tokens.problems),
+        Err(problem) => {
+            tokens.problems.push(problem);
+            Err(tokens.problems)
+        }
+    }
+}
+
+fn parse_file(tokens: &mut Tokens) -> Result<File, Problem> {
     let name = tokens.expect_name()?;
 
     if tokens
@@ -670,5 +725,21 @@ mod tests {
     #[test]
     fn app_needs_its_last_bracket() {
         assert!(parse(tokenize("hi_app [").tokens).is_err());
+    }
+
+    #[test]
+    fn has_a_problem() {
+        assert!(
+            parse(
+                tokenize(
+                    r#"hi: box [
+    text "hi",
+    gap: 5,
+]"#,
+                )
+                .tokens,
+            )
+            .is_err()
+        )
     }
 }

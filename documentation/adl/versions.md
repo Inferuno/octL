@@ -4,7 +4,7 @@
 - [x] a window that changes when you save
 - [x] the app box
 - [x] `adl` CLI tool
-- [] every error at once + line nums
+- [x] every error at once + line nums
 - [] boxes in their own files (multi files / reads file structure)
 - [] rows and columns
 

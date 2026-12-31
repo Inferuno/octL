@@ -113,18 +113,19 @@ fn check_file(text: &str, path: &std::path::PathBuf) -> Option<File> {
 
             Some(file)
         }
-        Err(problem) => {
-            let handled = handle_error(FileError::Parser(problem), text);
+        Err(problems) => {
+            for problem in problems {
+                let handled = handle_error(FileError::Parser(problem), text);
 
-            prettify_error(
-                handled.message,
-                handled.line,
-                handled.column,
-                handled.length,
-                path,
-                text,
-            );
-
+                prettify_error(
+                    handled.message,
+                    handled.line,
+                    handled.column,
+                    handled.length,
+                    path,
+                    text,
+                );
+            }
             None
         }
     }

@@ -5,8 +5,8 @@
 - [x] the app box
 - [x] `adl` CLI tool
 - [x] every error at once + line nums
-- [] boxes in their own files (multi files / reads file structure)
-- [] rows and columns
+- [x] boxes in their own files (multi files / reads file structure)
+- [ ] rows and columns
 
 ## 0.0.1 (Dec 28 - Dec 30, 2026)
 - [x] reads boxes, headers, settings, and paths

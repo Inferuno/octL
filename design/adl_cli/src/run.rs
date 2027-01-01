@@ -38,11 +38,15 @@ pub fn run() {
 
     window.set_target_fps(60);
 
-    let mut last_text = String::new();
+    let mut last_save = std::time::SystemTime::UNIX_EPOCH;
 
     while window.is_open() && !window.is_key_down(Key::Escape) {
+        let save = newest_save(std::path::Path::new("adl")).unwrap_or(last_save);
+
         if let Ok(text) = std::fs::read_to_string(&path) {
-            if text != last_text {
+            if save != last_save {
+                eprint!("\x1b[2J\x1b[H");
+
                 match check_file(&text, &path) {
                     Some(File::BoxNode(node)) => {
                         buffer.fill(0xFFFFFF);
@@ -68,7 +72,7 @@ pub fn run() {
                     }
                 }
 
-                last_text = text;
+                last_save = save;
             }
         };
 
@@ -195,4 +199,24 @@ fn prettify_error(handled: ErrorMessage, path: &std::path::PathBuf, text: &str) 
         " ".repeat(column),
         "^".repeat(length),
     )
+}
+
+fn newest_save(folder: &std::path::Path) -> std::io::Result<std::time::SystemTime> {
+    let mut newest = std::fs::metadata(folder)?.modified()?;
+
+    for entry in std::fs::read_dir(folder)? {
+        let path = entry?.path();
+
+        let time = if path.is_dir() {
+            newest_save(&path)?
+        } else {
+            std::fs::metadata(&path)?.modified()?
+        };
+
+        if time > newest {
+            newest = time;
+        }
+    }
+
+    Ok(newest)
 }

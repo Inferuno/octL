@@ -164,16 +164,21 @@ impl Tokens {
     fn expect(&mut self, expected_kind: TokenKind) -> Result<(), Problem> {
         let start = self.next_start();
 
-        match self.tokens.next() {
-            Some(token) if token.kind == expected_kind => Ok(()),
-            other => Err(Problem {
-                error: ErrorKind::UnexpectedToken {
-                    expected: expected_kind,
-                    found: other.map(|token| token.kind),
-                },
-                start,
-            }),
+        if self
+            .tokens
+            .next_if(|token| token.kind == expected_kind)
+            .is_some()
+        {
+            return Ok(());
         }
+
+        Err(Problem {
+            error: ErrorKind::UnexpectedToken {
+                expected: expected_kind,
+                found: self.tokens.peek().map(|token| token.kind.clone()),
+            },
+            start,
+        })
     }
 
     fn expect_name(&mut self) -> Result<String, Problem> {
@@ -269,6 +274,20 @@ impl Tokens {
         }
 
         let start = self.next_start();
+
+        if matches!(
+            self.tokens.peek(),
+            Some(Token {
+                kind: TokenKind::EndOfFile | TokenKind::Comma | TokenKind::RightBracket,
+                ..
+            })
+        ) {
+            return Err(Problem {
+                error: ErrorKind::ExpectedValue(self.tokens.peek().map(|token| token.kind.clone())),
+                start,
+            });
+        }
+
         match self.tokens.next() {
             Some(Token {
                 kind: TokenKind::Text(words),
@@ -740,6 +759,14 @@ mod tests {
                 .tokens,
             )
             .is_err()
+        )
+    }
+
+    #[test]
+    fn colon_less_box_errors_correctly() {
+        assert_eq!(
+            parse(tokenize("hi: box [ gap ]").tokens).unwrap_err().len(),
+            1
         )
     }
 }

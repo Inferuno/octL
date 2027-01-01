@@ -1,7 +1,7 @@
 //! Turns plain ADL code into tokens.
 
 /// Every token that an ADL file can have
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum TokenKind {
     /// The end of a file
     EndOfFile,

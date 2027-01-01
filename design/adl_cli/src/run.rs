@@ -1,5 +1,6 @@
 use adl_compiler::error::{FileError, handle_error};
-use adl_compiler::parser::File;
+use adl_compiler::normalizer::normalize;
+use adl_compiler::parser::{Child, File};
 use minifb::{Key, Window, WindowOptions};
 
 use crate::drawer::draw_rect;
@@ -45,12 +46,18 @@ pub fn run() {
                 match check_file(&text, &path) {
                     Some(File::BoxNode(node)) => {
                         buffer.fill(0xFFFFFF);
-                        crate::drawer::draw_box(&mut buffer, WIDTH, HEIGHT, node.settings);
+                        crate::drawer::draw_node(&mut buffer, WIDTH, HEIGHT, node);
                     }
 
                     Some(File::App(app)) => {
                         buffer.fill(0xFFFFFF);
                         crate::drawer::draw_box(&mut buffer, WIDTH, HEIGHT, app.settings);
+
+                        for child in app.children {
+                            if let Child::Box(node) = child {
+                                crate::drawer::draw_node(&mut buffer, WIDTH, HEIGHT, *node);
+                            }
+                        }
                     }
 
                     None => {
@@ -110,6 +117,10 @@ fn check_file(text: &str, path: &std::path::PathBuf) -> Option<File> {
             if did_error {
                 return None;
             }
+
+            let file = normalize(file, &path.with_extension(""));
+
+            println!("{file:#?}");
 
             Some(file)
         }

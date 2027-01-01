@@ -25,7 +25,19 @@ Ok(
 )
  */
 
-use adl_compiler::parser::{Setting, Value};
+use adl_compiler::parser::{BoxNode, Child, Setting, Value};
+
+pub fn draw_node(buffer: &mut [u32], screen_width: usize, screen_height: usize, node: BoxNode) {
+    draw_box(buffer, screen_width, screen_height, node.settings);
+
+    for child in node.children {
+        match child {
+            Child::Box(node) => draw_node(buffer, screen_width, screen_height, *node),
+
+            Child::Path(_) => {}
+        }
+    }
+}
 
 pub fn draw_box(
     buffer: &mut [u32],

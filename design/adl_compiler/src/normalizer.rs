@@ -1,33 +1,78 @@
 //! Normalizes ADL files
 
 use crate::{
+    error::FileError,
     parser::{self, Child, File, parse},
     tokenizer::tokenize,
 };
 
+/// The issues that the normalizer may have
+#[derive(Debug)]
+pub enum Issue {
+    /// An issue when reading a file, like it not being there
+    ReadError(std::path::PathBuf, std::io::Error),
+    /// When there is an app inside of children
+    UnexpectedApp(std::path::PathBuf),
+    /// When an app and file name don't align
+    IncorrectName(std::path::PathBuf, String),
+    /// The error of a file
+    FileErrors(std::path::PathBuf, String, Vec<FileError>),
+}
+
 /// Normalizes the file tree
-pub fn normalize(file: File, folder: &std::path::Path) -> File {
+pub fn normalize(file: File, folder: &std::path::Path) -> Result<File, Issue> {
     match file {
         File::App(mut app) => {
             let children = app.children;
 
-            app.children = fill_children(children, folder);
+            app.children = fill_children(children, folder)?;
 
-            File::App(app)
+            Ok(File::App(app))
         }
 
-        File::BoxNode(node) => File::BoxNode(node),
+        File::BoxNode(node) => Ok(File::BoxNode(node)),
     }
 }
 
-fn read_box(path: &std::path::Path) -> parser::BoxNode {
-    match parse(tokenize(&std::fs::read_to_string(&path).unwrap()).tokens).unwrap() {
-        File::BoxNode(none) => none,
-        File::App(_) => todo!("it's an app"),
+fn read_box(path: &std::path::Path) -> Result<parser::BoxNode, Issue> {
+    let file = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) => return Err(Issue::ReadError(path.to_path_buf(), error)),
+    };
+
+    let mut errors = Vec::new();
+
+    let tokenized = tokenize(&file);
+
+    for error in tokenized.errors {
+        errors.push(FileError::Tokenizer(error));
     }
+
+    match parse(tokenized.tokens) {
+        Ok(File::BoxNode(node)) if errors.is_empty() => {
+            if path
+                .file_stem()
+                .is_some_and(|stem| stem != node.name.as_str())
+            {
+                return Err(Issue::IncorrectName(path.to_path_buf(), node.name));
+            }
+
+            return Ok(node);
+        }
+        Ok(File::App(_)) => return Err(Issue::UnexpectedApp(path.to_path_buf())),
+        Err(problems) => {
+            for problem in problems {
+                errors.push(FileError::Parser(problem));
+            }
+        }
+
+        Ok(_) => {}
+    };
+
+    Err(Issue::FileErrors(path.to_path_buf(), file, errors))
 }
 
-fn fill_children(children: Vec<Child>, folder: &std::path::Path) -> Vec<Child> {
+fn fill_children(children: Vec<Child>, folder: &std::path::Path) -> Result<Vec<Child>, Issue> {
     let mut filled = Vec::new();
 
     for child in children {
@@ -35,20 +80,20 @@ fn fill_children(children: Vec<Child>, folder: &std::path::Path) -> Vec<Child> {
             Child::Path(path) => {
                 let path = &folder.join(format!("{}.adl", path.file));
 
-                let mut node = read_box(path);
+                let mut node = read_box(path)?;
 
-                node.children = fill_children(node.children, &path.with_extension(""));
+                node.children = fill_children(node.children, &path.with_extension(""))?;
 
                 filled.push(Child::Box(Box::new(node)));
             }
 
             Child::Box(mut node) => {
-                node.children = fill_children(node.children, &folder.join(&node.name));
+                node.children = fill_children(node.children, &folder.join(&node.name))?;
 
                 filled.push(Child::Box(node));
             }
         };
     }
 
-    filled
+    Ok(filled)
 }

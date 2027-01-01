@@ -1,5 +1,5 @@
-use adl_compiler::error::{FileError, handle_error};
-use adl_compiler::normalizer::normalize;
+use adl_compiler::error::{ErrorMessage, FileError, find_start, handle_error};
+use adl_compiler::normalizer::{Issue, normalize};
 use adl_compiler::parser::{Child, File};
 use minifb::{Key, Window, WindowOptions};
 
@@ -101,14 +101,7 @@ fn check_file(text: &str, path: &std::path::PathBuf) -> Option<File> {
     for error in tokenized.errors {
         let handled = handle_error(FileError::Tokenizer(error), text);
 
-        prettify_error(
-            handled.message,
-            handled.line,
-            handled.column,
-            handled.length,
-            path,
-            text,
-        );
+        prettify_error(handled, path, text);
         did_error = true;
     }
 
@@ -120,36 +113,64 @@ fn check_file(text: &str, path: &std::path::PathBuf) -> Option<File> {
 
             let file = normalize(file, &path.with_extension(""));
 
-            println!("{file:#?}");
+            match file {
+                Ok(file) => Some(file),
+                Err(Issue::ReadError(path, error)) => {
+                    eprintln!(
+                        "\x1b[1;31merror\x1b[0m: \x1b[1mcouldn't read {}\x1b[0m: \x1b[1m{error}\x1b[0m",
+                        path.display()
+                    );
 
-            Some(file)
+                    None
+                }
+                Err(Issue::UnexpectedApp(path)) => {
+                    eprintln!(
+                        "\x1b[1;31merror\x1b[0m: \x1b[1mexpected a box, but found an app.\n   \x1b[1;36m-->\x1b[0m {}",
+                        path.display()
+                    );
+
+                    None
+                }
+                Err(Issue::IncorrectName(path, found)) => {
+                    eprintln!(
+                        "\x1b[1;31merror\x1b[0m: \x1b[1mexpected a box named `{}`, but found `{found}`\n   \x1b[1;36m-->\x1b[0m {}",
+                        path.file_stem().unwrap().to_string_lossy(),
+                        path.display()
+                    );
+
+                    None
+                }
+                Err(Issue::FileErrors(path, file, mut errors)) => {
+                    errors.sort_by_key(|error| find_start(error));
+                    for error in errors {
+                        let handled = handle_error(error, &file);
+
+                        prettify_error(handled, &path, &file);
+                    }
+
+                    None
+                }
+            }
         }
         Err(problems) => {
             for problem in problems {
                 let handled = handle_error(FileError::Parser(problem), text);
 
-                prettify_error(
-                    handled.message,
-                    handled.line,
-                    handled.column,
-                    handled.length,
-                    path,
-                    text,
-                );
+                prettify_error(handled, path, text);
             }
             None
         }
     }
 }
 
-fn prettify_error(
-    message: String,
-    line: usize,
-    column: usize,
-    length: usize,
-    path: &std::path::PathBuf,
-    text: &str,
-) {
+fn prettify_error(handled: ErrorMessage, path: &std::path::PathBuf, text: &str) {
+    let ErrorMessage {
+        message,
+        line,
+        column,
+        length,
+    } = handled;
+
     eprintln!(
         "\x1b[1;31merror\x1b[0m: \x1b[1m{message}\x1b[0m\n   \x1b[1;36m-->\x1b[0m {}:{line}",
         path.display()

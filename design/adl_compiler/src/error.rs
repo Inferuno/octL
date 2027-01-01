@@ -156,6 +156,14 @@ fn find_length(token: &TokenKind) -> usize {
     }
 }
 
+/// Finds the start of an error
+pub fn find_start(error: &FileError) -> usize {
+    match error {
+        FileError::Parser(problem) => problem.start,
+        FileError::Tokenizer(error) => error.start,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

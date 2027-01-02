@@ -25,24 +25,64 @@ Ok(
 )
  */
 
-use adl_compiler::parser::{BoxNode, Child, Setting, Value};
+use adl_compiler::{
+    layout::{BoxPlacement, partition},
+    parser::{BoxNode, Child, Kind, Setting, Value},
+};
 
-pub fn draw_node(buffer: &mut [u32], screen_width: usize, screen_height: usize, node: BoxNode) {
-    draw_box(buffer, screen_width, screen_height, node.settings);
+pub fn draw_node(
+    buffer: &mut [u32],
+    screen_width: usize,
+    screen_height: usize,
+    width: usize,
+    across: usize,
+    node: BoxNode,
+) {
+    draw_box(
+        buffer,
+        screen_width,
+        width,
+        screen_height,
+        across,
+        0,
+        node.settings,
+    );
 
-    for child in node.children {
-        match child {
-            Child::Box(node) => draw_node(buffer, screen_width, screen_height, *node),
+    match node.header.kind {
+        Kind::Row => {
+            let parts = partition(screen_width, node.children.len());
 
-            Child::Path(_) => {}
+            for (index, child) in node.children.into_iter().enumerate() {
+                match child {
+                    Child::Box(node) => {
+                        let BoxPlacement { start, end } = parts[index];
+
+                        draw_node(
+                            buffer,
+                            screen_width,
+                            screen_height,
+                            end - start,
+                            start,
+                            *node,
+                        );
+                    }
+
+                    Child::Path(_) => {}
+                }
+            }
         }
-    }
+        Kind::Column => {}
+        _ => {}
+    };
 }
 
 pub fn draw_box(
     buffer: &mut [u32],
     screen_width: usize,
-    screen_height: usize,
+    width: usize,
+    height: usize,
+    across: usize,
+    down: usize,
     settings: Vec<Setting>,
 ) {
     let mut bg_color = None;
@@ -61,15 +101,7 @@ pub fn draw_box(
     }
 
     if let Some(color) = bg_color {
-        draw_rect(
-            buffer,
-            screen_width,
-            0,
-            0,
-            screen_width,
-            screen_height,
-            color,
-        );
+        draw_rect(buffer, screen_width, across, down, width, height, color);
     }
 }
 

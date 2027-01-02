@@ -50,16 +50,31 @@ pub fn run() {
                 match check_file(&text, &path) {
                     Some(File::BoxNode(node)) => {
                         buffer.fill(0xFFFFFF);
-                        crate::drawer::draw_node(&mut buffer, WIDTH, HEIGHT, node);
+                        crate::drawer::draw_node(&mut buffer, WIDTH, HEIGHT, WIDTH, 0, node);
                     }
 
                     Some(File::App(app)) => {
                         buffer.fill(0xFFFFFF);
-                        crate::drawer::draw_box(&mut buffer, WIDTH, HEIGHT, app.settings);
+                        crate::drawer::draw_box(
+                            &mut buffer,
+                            WIDTH,
+                            WIDTH,
+                            HEIGHT,
+                            0,
+                            0,
+                            app.settings,
+                        );
 
                         for child in app.children {
                             if let Child::Box(node) = child {
-                                crate::drawer::draw_node(&mut buffer, WIDTH, HEIGHT, *node);
+                                crate::drawer::draw_node(
+                                    &mut buffer,
+                                    WIDTH,
+                                    HEIGHT,
+                                    WIDTH,
+                                    0,
+                                    *node,
+                                );
                             }
                         }
                     }

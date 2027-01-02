@@ -7,3 +7,4 @@ pub mod layout;
 pub mod normalizer;
 pub mod parser;
 pub mod tokenizer;
+pub mod validator;

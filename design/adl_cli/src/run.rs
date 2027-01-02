@@ -45,7 +45,7 @@ pub fn run() {
 
         if let Ok(text) = std::fs::read_to_string(&path) {
             if save != last_save {
-                eprint!("\x1b[3J\x1b[H");
+                eprint!("\x1b[2J\x1b[3J\x1b[H");
 
                 match check_file(&text, &path) {
                     Some(File::BoxNode(node)) => {

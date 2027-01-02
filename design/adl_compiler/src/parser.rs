@@ -85,6 +85,10 @@ pub struct Setting {
     pub name: String,
     /// The value of the setting
     pub value: Value,
+    /// The setting's name start pos
+    pub name_start: usize,
+    /// The setting's value start pos
+    pub value_start: usize,
 }
 
 /// The kind of boxes there are
@@ -243,8 +247,12 @@ impl Tokens {
             return Ok(());
         }
 
+        let name_start = self.next_start();
+
         let name = self.expect_name()?;
         self.expect(TokenKind::Colon)?;
+
+        let value_start: usize = self.next_start();
 
         if matches!(
             self.tokens.peek(),
@@ -255,7 +263,24 @@ impl Tokens {
         ) {
             children.push(Child::Box(Box::new(self.expect_box(name)?)));
         } else {
-            settings.push(self.expect_setting(name)?);
+            let setting = self.expect_setting(name, name_start, value_start)?;
+
+            if matches!(
+                self.tokens.peek(),
+                Some(Token {
+                    kind: TokenKind::LeftBracket,
+                    ..
+                })
+            ) {
+                if let Value::Name(name) = setting.value {
+                    return Err(Problem {
+                        error: ErrorKind::UnknownBoxKind(name),
+                        start: value_start,
+                    });
+                }
+            }
+
+            settings.push(setting);
         }
 
         self.tokens.next_if(|token| token.kind == TokenKind::Comma);
@@ -263,10 +288,20 @@ impl Tokens {
         return Ok(());
     }
 
-    fn expect_setting(&mut self, name: String) -> Result<Setting, Problem> {
+    fn expect_setting(
+        &mut self,
+        name: String,
+        name_start: usize,
+        value_start: usize,
+    ) -> Result<Setting, Problem> {
         let value = self.expect_value()?;
 
-        Ok(Setting { name, value })
+        Ok(Setting {
+            name,
+            value,
+            name_start,
+            value_start,
+        })
     }
 
     fn expect_value(&mut self) -> Result<Value, Problem> {

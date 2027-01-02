@@ -44,8 +44,8 @@ const TOML: &str = r#"# These are the settings for this app's ADL.
 adl = "0.0.1"
 name = "{name}"
 
-# This makes your app malleable. People can change the app's ADL and ADLS files (but not the code).
-reskinnable = true
+# When turned on, people can change the app's ADL and ADLS files (but not the code).
+malleable = true
 "#;
 
 pub fn new(name: &str) -> std::io::Result<()> {

@@ -2,8 +2,8 @@
 
 ## 0.0.3 (Jan 1, 2027 - now)
 - [ ] type validator
-- [ ] groundwork for helps and tips in error messages
-- [ ] share
+- [x] groundwork for helps and tips in error messages
+- [x] share
 
 ## 0.0.2 (Dec 30, 2026 - Jan 1, 2027)
 - [x] a window that changes when you save

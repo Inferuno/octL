@@ -10,17 +10,25 @@ pub struct BoxPlacement {
 }
 
 /// Partitions the space into equal sized boxes
-pub fn partition(space: usize, amount_of_boxes: usize) -> Vec<BoxPlacement> {
+pub fn partition(space: usize, shares: &[f32]) -> Vec<BoxPlacement> {
+    let space = space as f32;
+
     let mut box_places = Vec::new();
 
-    // start = w(n) / b
-    // end = w(n + 1) / b
-    for n in 0..amount_of_boxes {
+    let mut taken: f32 = 0.0;
+
+    let all_shares: f32 = shares.iter().sum();
+
+    // start = space × shares taken before me / all shares
+    // end = space × (shares taken before me + my share) / all shares
+    for n in shares {
         // These are variables so in the future when gap and padding are in
-        let start = (space * n) / amount_of_boxes;
-        let end = (space * (n + 1)) / amount_of_boxes;
+        let start = ((space * taken) / all_shares).round() as usize;
+        let end = ((space * (taken + n)) / all_shares).round() as usize;
 
         box_places.push(BoxPlacement { start, end });
+
+        taken += n
     }
 
     box_places
@@ -32,6 +40,14 @@ mod tests {
 
     #[test]
     fn the_whole_box_gets_partitioned() {
-        assert_eq!(partition(640, 3).last().unwrap().end, 640);
+        assert_eq!(
+            partition(640, &vec![1.0, 1.0, 1.0]).last().unwrap().end,
+            640
+        );
+    }
+
+    #[test]
+    fn shares_are_split() {
+        assert_eq!(partition(640, &vec![3.0, 1.0]).last().unwrap().end, 640);
     }
 }

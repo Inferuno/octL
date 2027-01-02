@@ -38,6 +38,8 @@ pub struct ErrorMessage {
     /// The token/words length
     pub length: usize,
     /// A tip to guide you to fixing your error
+    ///
+    /// In a tip, you can use `<(<` and `>)>` which means: "italicize this part"
     pub tip: Option<String>,
 }
 

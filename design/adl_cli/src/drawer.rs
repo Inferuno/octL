@@ -52,7 +52,22 @@ pub fn draw_node(
 
     match node.header.kind {
         Kind::Row => {
-            let parts = partition(width, node.children.len());
+            let mut shares = Vec::new();
+
+            for child in &node.children {
+                match child {
+                    Child::Box(node) => {
+                        shares.push(match node.header.share {
+                            Some(Value::Number(value)) => value,
+                            _ => 1.0,
+                        });
+                    }
+
+                    Child::Path(_) => {}
+                }
+            }
+
+            let parts = partition(width, &shares);
 
             for (index, child) in node.children.into_iter().enumerate() {
                 match child {
@@ -76,7 +91,22 @@ pub fn draw_node(
             }
         }
         Kind::Column => {
-            let parts = partition(height, node.children.len());
+            let mut shares = Vec::new();
+
+            for child in &node.children {
+                match child {
+                    Child::Box(node) => {
+                        shares.push(match node.header.share {
+                            Some(Value::Number(value)) => value,
+                            _ => 1.0,
+                        });
+                    }
+
+                    Child::Path(_) => {}
+                }
+            }
+
+            let parts = partition(height, &shares);
 
             for (index, child) in node.children.into_iter().enumerate() {
                 match child {

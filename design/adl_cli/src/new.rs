@@ -41,7 +41,7 @@ Read more:
 const TOML: &str = r#"# These are the settings for this app's ADL.
 # Read this before releasing your app.
 
-adl = "0.0.1"
+adl = "0.0.2"
 name = "{name}"
 
 # When turned on, people can change the app's ADL and ADLS files (but not the code).

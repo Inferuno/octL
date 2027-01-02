@@ -1,7 +1,7 @@
 //! The error handler of ADL
 
 use crate::{
-    parser,
+    parser::{self, BOX_KINDS},
     tokenizer::{self, TokenKind},
 };
 
@@ -37,6 +37,8 @@ pub struct ErrorMessage {
     pub column: usize,
     /// The token/words length
     pub length: usize,
+    /// A tip to guide you to fixing your error
+    pub tip: Option<String>,
 }
 
 /// Gets the text and error type and handles it into a formatted error
@@ -46,6 +48,8 @@ pub fn handle_error(error: FileError, text: &str) -> ErrorMessage {
             let start = problem.start;
             let line = find_line(text, start);
             let column = find_column(text, start);
+
+            let mut tip = None;
 
             let (message, length) = match problem.error {
                 parser::ErrorKind::ExpectedName(found) => (
@@ -73,10 +77,13 @@ pub fn handle_error(error: FileError, text: &str) -> ErrorMessage {
                     find_length(found.as_ref().unwrap_or(&TokenKind::EndOfFile)),
                 ),
 
-                parser::ErrorKind::UnknownBoxKind(found) => (
-                    format!("expected a box kind, but found: `{found}`"),
-                    found.len(),
-                ),
+                parser::ErrorKind::UnknownBoxKind(found) => {
+                    tip = get_typo_tip(&found);
+                    (
+                        format!("expected a box kind, but found: `{found}`"),
+                        found.len(),
+                    )
+                }
 
                 parser::ErrorKind::UnknownHeaderWord(found) => {
                     (format!("`{found}` can't go in a header"), found.len())
@@ -88,6 +95,7 @@ pub fn handle_error(error: FileError, text: &str) -> ErrorMessage {
                 line,
                 column,
                 length,
+                tip,
             }
         }
         FileError::Tokenizer(error) => {
@@ -105,6 +113,7 @@ pub fn handle_error(error: FileError, text: &str) -> ErrorMessage {
                 line,
                 column,
                 length: 1,
+                tip: None,
             }
         }
     }
@@ -156,6 +165,53 @@ fn find_length(token: &TokenKind) -> usize {
     }
 }
 
+// trust me, you understand this function as much as me... (I don't get it at all)
+fn score(typed: &str, known: &str) -> usize {
+    if typed.len() == 0 {
+        return known.len();
+    }
+    if known.len() == 0 {
+        return typed.len();
+    }
+
+    let mut typed_chs = typed.chars();
+    let mut known_chs = known.chars();
+
+    let (tch, kch) = (typed_chs.next().unwrap(), known_chs.next().unwrap());
+
+    if tch == kch {
+        return score(typed_chs.as_str(), known_chs.as_str());
+    }
+
+    let changed = score(typed_chs.as_str(), known_chs.as_str());
+    let took_out = score(typed_chs.as_str(), known);
+    let added = score(typed, known_chs.as_str());
+
+    changed.min(took_out).min(added) + 1
+}
+
+fn get_typo_tip(typed: &str) -> Option<String> {
+    let mut scores = Vec::new();
+
+    for kind in BOX_KINDS {
+        let limit = kind.len().div_ceil(3);
+
+        let score = score(typed, kind);
+
+        if score <= limit {
+            scores.push((*kind, score));
+        }
+    }
+
+    scores.sort_by_key(|(_, value)| *value);
+    let Some((guessed, _)) = scores.first() else {
+        return None;
+    };
+
+    // <(< + >)> mean insert italic color codes
+    Some(format!("did you mean `<(<{guessed}>)>`?"))
+}
+
 /// Finds the start of an error
 pub fn find_start(error: &FileError) -> usize {
     match error {
@@ -180,5 +236,16 @@ mod tests {
         assert_eq!(find_column("hi:", 3), 3);
         assert_eq!(find_column("hi: box [\n   ", 13), 3);
         assert_eq!(find_column("hi: box [\n   text: 5,\n", 22), 0);
+    }
+
+    #[test]
+    // my genius of naming (also thanks for looking at this, means a lot to me)
+    fn scores_score_correctly() {
+        assert_eq!(score("row", "row"), 0);
+        assert_eq!(score("bx", "box"), 1);
+        assert_eq!(score("roww", "row"), 1);
+        assert_eq!(score("colmn", "column"), 1);
+        assert_eq!(score("colunm", "column"), 2);
+        assert_eq!(score("super", "layers"), 4);
     }
 }

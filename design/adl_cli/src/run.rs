@@ -199,6 +199,7 @@ fn prettify_error(handled: ErrorMessage, path: &std::path::PathBuf, text: &str) 
         line,
         column,
         length,
+        tip,
     } = handled;
 
     eprintln!(
@@ -220,11 +221,22 @@ fn prettify_error(handled: ErrorMessage, path: &std::path::PathBuf, text: &str) 
     );
 
     eprintln!(
-        "\x1b[1;36m{} |\x1b[0m {}{}\n",
+        "\x1b[1;36m{} |\x1b[0m {}{}",
         " ".repeat(line.to_string().len()),
         " ".repeat(column),
         "^".repeat(length),
-    )
+    );
+
+    if let Some(tip_message) = tip {
+        eprintln!(
+            "\x1b[1;32mtip\x1b[0m: {}",
+            tip_message
+                .replace("<(<", "\x1b[3m")
+                .replace(">)>", "\x1b[0m")
+        )
+    }
+
+    eprintln!()
 }
 
 fn newest_save(folder: &std::path::Path) -> std::io::Result<std::time::SystemTime> {

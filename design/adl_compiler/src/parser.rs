@@ -141,6 +141,13 @@ pub enum Child {
     Path(Path),
 }
 
+/// the box kinds there could be
+// keep updated with the below match_kind function
+pub const BOX_KINDS: &[&str] = &[
+    "box", "button", "input", "canvas", "row", "column", "layers", "list",
+];
+
+// !!when updating this function also update box kind!! (right above)
 fn match_kind(word: &str) -> Option<Kind> {
     match word {
         "box" => Some(Kind::Box),

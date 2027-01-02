@@ -23,6 +23,13 @@ pub enum Issue {
 pub fn normalize(file: File, folder: &std::path::Path) -> Result<File, Issue> {
     match file {
         File::App(mut app) => {
+            if folder
+                .file_stem()
+                .is_some_and(|stem| stem != app.name.as_str())
+            {
+                return Err(Issue::IncorrectName(folder.with_extension("adl"), app.name));
+            }
+
             let children = app.children;
 
             app.children = fill_children(children, folder)?;
@@ -30,7 +37,23 @@ pub fn normalize(file: File, folder: &std::path::Path) -> Result<File, Issue> {
             Ok(File::App(app))
         }
 
-        File::BoxNode(node) => Ok(File::BoxNode(node)),
+        File::BoxNode(mut node) => {
+            if folder
+                .file_stem()
+                .is_some_and(|stem| stem != node.name.as_str())
+            {
+                return Err(Issue::IncorrectName(
+                    folder.with_extension("adl"),
+                    node.name,
+                ));
+            };
+
+            let children = node.children;
+
+            node.children = fill_children(children, folder)?;
+
+            Ok(File::BoxNode(node))
+        }
     }
 }
 

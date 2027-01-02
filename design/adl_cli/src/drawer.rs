@@ -36,21 +36,23 @@ pub fn draw_node(
     screen_height: usize,
     width: usize,
     across: usize,
+    height: usize,
+    down: usize,
     node: BoxNode,
 ) {
     draw_box(
         buffer,
         screen_width,
         width,
-        screen_height,
+        height,
         across,
-        0,
+        down,
         node.settings,
     );
 
     match node.header.kind {
         Kind::Row => {
-            let parts = partition(screen_width, node.children.len());
+            let parts = partition(width, node.children.len());
 
             for (index, child) in node.children.into_iter().enumerate() {
                 match child {
@@ -62,7 +64,9 @@ pub fn draw_node(
                             screen_width,
                             screen_height,
                             end - start,
-                            start,
+                            start + across,
+                            height,
+                            down,
                             *node,
                         );
                     }
@@ -71,7 +75,31 @@ pub fn draw_node(
                 }
             }
         }
-        Kind::Column => {}
+        Kind::Column => {
+            let parts = partition(height, node.children.len());
+
+            for (index, child) in node.children.into_iter().enumerate() {
+                match child {
+                    Child::Box(node) => {
+                        let BoxPlacement { start, end } = parts[index];
+
+                        draw_node(
+                            buffer,
+                            screen_width,
+                            screen_height,
+                            width,
+                            across,
+                            end - start,
+                            start + down,
+                            *node,
+                        );
+                    }
+
+                    Child::Path(_) => {}
+                }
+            }
+        }
+
         _ => {}
     };
 }

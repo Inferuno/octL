@@ -50,7 +50,16 @@ pub fn run() {
                 match check_file(&text, &path) {
                     Some(File::BoxNode(node)) => {
                         buffer.fill(0xFFFFFF);
-                        crate::drawer::draw_node(&mut buffer, WIDTH, HEIGHT, WIDTH, 0, node);
+                        crate::drawer::draw_node(
+                            &mut buffer,
+                            WIDTH,
+                            HEIGHT,
+                            WIDTH,
+                            0,
+                            HEIGHT,
+                            0,
+                            node,
+                        );
                     }
 
                     Some(File::App(app)) => {
@@ -72,6 +81,8 @@ pub fn run() {
                                     WIDTH,
                                     HEIGHT,
                                     WIDTH,
+                                    0,
+                                    HEIGHT,
                                     0,
                                     *node,
                                 );
